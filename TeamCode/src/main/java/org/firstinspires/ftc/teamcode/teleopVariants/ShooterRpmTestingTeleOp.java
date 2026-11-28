@@ -41,15 +41,13 @@ public class ShooterRpmTestingTeleOp extends NextOpMode {
         this.robot = robot;
 
         robot.limelight.init(hardwareMap); // Starts the Limelight on pipeline 1.
-        robot.intake.init(hardwareMap);    // Readings (power, current, voltage).
-        robot.transfer.init(hardwareMap);  // Readings (power, current).
+        robot.intake.init(hardwareMap);    // Battery voltage for the intake readout.
 
         CommandGamepad driver = new CommandGamepad(gamepad1);
         driver.x().onTrue(robot.outtake.shoot());
         driver.dpadUp().onTrue(Commands.instant(() -> robot.outtake.changeTargetRpm(RPM_STEP)));
         driver.dpadDown().onTrue(Commands.instant(() -> robot.outtake.changeTargetRpm(-RPM_STEP)));
         driver.y().onTrue(Commands.instant(() -> robot.intake.toggleReverse()));
-        driver.b().onTrue(Commands.instant(() -> robot.transfer.toggleReverse()));
     }
 
     // Runs once when PLAY is pressed.

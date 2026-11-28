@@ -13,7 +13,7 @@ import dev.nextftc.robot.triggers.CommandGamepad;    // Gamepad that can run Com
  *   A = turn the intake and transfer on / off together
  *   LT = HOLD to align to the hive (right stick is ignored while aligning)
  *
- * TELEMETRY: every mechanism shows its own readouts (see addTelemetry in the Mechanisms folder),
+ * TELEMETRY: every mechanism publishes its own readouts from its periodic(),
  *            sent to Panels and the Driver Station by robot.sendTelemetry().
  *
  * WHAT HAPPENS WHEN:
@@ -35,8 +35,7 @@ public class MechanismsTeleOp extends NextOpMode {
         this.robot = robot; // Save it so start() and end() can use it.
 
         robot.limelight.init(hardwareMap); // Starts the Limelight on pipeline 1 for the LT align.
-        robot.intake.init(hardwareMap);    // Readings (power, current, voltage).
-        robot.transfer.init(hardwareMap);  // Readings (power, current).
+        robot.intake.init(hardwareMap);    // Battery voltage for the intake readout.
 
         CommandGamepad driver = new CommandGamepad(gamepad1);
 

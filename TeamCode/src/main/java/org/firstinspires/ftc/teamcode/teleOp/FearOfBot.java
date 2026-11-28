@@ -25,13 +25,12 @@ import dev.nextftc.robot.NextRobot;
  * Mechanisms listed in getMechanisms() get their periodic() called every loop.
  *
  * TELEMETRY:
- *   Each mechanism has an addTelemetry(panels) method with ONLY its own readouts.
- *   The robot owns the one Panels manager (panels), and sendTelemetry() gathers every
- *   mechanism's lines and sends them to Panels and the Driver Station. OpModes call
- *   robot.sendTelemetry(telemetry) once per loop, at the end of periodic().
+ *   Each mechanism publishes its own readouts to Panels from its periodic(), so the
+ *   robot and the OpModes never list them. OpModes call robot.sendTelemetry(telemetry)
+ *   once per loop, at the end of periodic(), to send everything to Panels and the Driver Station.
  *
  * To add a new mechanism: make it in the Mechanisms folder, add a field here,
- * add it to getMechanisms(), and add it to sendTelemetry().
+ * and add it to getMechanisms(). Its periodic() handles its own telemetry.
  */
 public class FearOfBot implements NextRobot {
     // One of each mechanism. "public final" = OpModes can use them, but can't swap them out.
@@ -52,15 +51,10 @@ public class FearOfBot implements NextRobot {
     }
 
     /**
-     * Sends every mechanism's readouts to Panels and the Driver Station. Call once per loop,
-     * at the end of an OpMode's periodic(). A mechanism that was not set up in this OpMode adds nothing.
+     * Sends the readouts that the mechanisms and the OpMode have already added to Panels,
+     * and to the Driver Station. Call once per loop, at the end of an OpMode's periodic().
      */
     public void sendTelemetry(Telemetry telemetry) {
-        drivetrain.addTelemetry(panels);
-        outtake.addTelemetry(panels);
-        intake.addTelemetry(panels);
-        transfer.addTelemetry(panels);
-        limelight.addTelemetry(panels);
         panels.update(telemetry);
     }
 }
