@@ -31,7 +31,9 @@ public class Outtake implements Mechanism {
     public static double MAX_RPM = 6000;      // Highest speed changeTargetRpm() allows. Bare motor top speed.
     public static double GATE_START = 0.75;    // Gate position at rest.
     public static double GATE_SHOOT = 0.5;    // Gate position while shooting.
-    public static long GATE_OPEN_MS = 3000;   // How long the gate stays at GATE_SHOOT.
+    public static long GATE_OPEN_MS = 1500;   // How long the gate stays at GATE_SHOOT.
+    public static double RPM_TOLERANCE = 20;  // requestShot() opens the gate only when the shooter is within this many RPM of target.
+    public static long SHOT_WAIT_MS = 1500;   // If the shooter hasn't reached tolerance by then, requestShot() fires anyway.
 
     // ---- PIDF gains (copied from the Shooter tuning; retune if needed) ----
     public static double kP = 0.007;
@@ -67,7 +69,28 @@ public class Outtake implements Mechanism {
         gainF = f;
     }
 
-    /** Sets the shooter to an exact RPM, clipped to 0..MAX_RPM, and sends it to the motor. */
+    // ---- Distance -> RPM table (measured: distance in cm, RPM that worked) ----
+    private static final double[] TABLE_CM  = {131, 140, 150, 160, 175, 180, 195, 200, 210}; // Sorted by distance.
+    private static final double[] TABLE_RPM = {1900, 1940, 1985, 1980, 2030, 2110, 2180, 2140, 2200};
+
+    /**
+     * RPM that worked at this distance (cm). Between two table rows it is interpolated;
+     * outside the table it uses the nearest end row.
+     */
+    public double rpmForDistance(double distanceCm) {
+        int last = TABLE_CM.length - 1;
+        if (distanceCm <= TABLE_CM[0]) return TABLE_RPM[0];
+        if (distanceCm >= TABLE_CM[last]) return TABLE_RPM[last];
+        for (int i = 0; i < last; i++) {
+            if (distanceCm <= TABLE_CM[i + 1]) {
+                double t = (distanceCm - TABLE_CM[i]) / (TABLE_CM[i + 1] - TABLE_CM[i]);
+                return TABLE_RPM[i] + t * (TABLE_RPM[i + 1] - TABLE_RPM[i]);
+            }
+        }
+        return TABLE_RPM[last];
+    }
+
+    /** Sets the shooter to an exact RPM, clipped to 0 MAX_RPM, and sends it to the motor. */
     public void setTargetRpm(double rpm) {
         targetRpm = Range.clip(rpm, 0, MAX_RPM);
         shooterMotor.setVelocitySetpoint(Units.getRpm(targetRpm));
@@ -92,6 +115,43 @@ public class Outtake implements Mechanism {
     /** The shooter speed currently commanded, in RPM. */
     public double targetRpm() { return targetRpm; }
 
+    /** True when the shooter is within RPM_TOLERANCE of the commanded speed. */
+    public boolean atTargetRpm() {
+        return Math.abs(actualRpm() - targetRpm) <= RPM_TOLERANCE;
+    }
+
+    // ---- Shot sequence for requestShot(): the gate only opens once the shooter is at speed ----
+    private enum ShotPhase { IDLE, SPINNING_UP, FIRING }
+    private ShotPhase shotPhase = ShotPhase.IDLE;
+    private long shotPhaseStartMs;
+
+    /**
+     * Sets the shooter to the table RPM for this distance (cm), then opens the gate
+     * once the shooter is at that speed, and closes it after GATE_OPEN_MS.
+     * Ignored while a shot is already running. This is a plain method, not a Command.
+     */
+    public void requestShot(double distanceCm) {
+        if (shotPhase != ShotPhase.IDLE) return;
+        setTargetRpm(rpmForDistance(distanceCm));
+        shotPhase = ShotPhase.SPINNING_UP;
+        shotPhaseStartMs = System.currentTimeMillis();
+    }
+
+    // Moves the shot forward each loop. Opens the gate once the shooter is at speed, or after
+    // SHOT_WAIT_MS from the request, whichever comes first. Closes it after GATE_OPEN_MS.
+    private void updateShot() {
+        long now = System.currentTimeMillis();
+        boolean atSpeedOrTimedOut = atTargetRpm() || now - shotPhaseStartMs >= SHOT_WAIT_MS;
+        if (shotPhase == ShotPhase.SPINNING_UP && atSpeedOrTimedOut) {
+            gateServo.setPosition(GATE_SHOOT);
+            shotPhase = ShotPhase.FIRING;
+            shotPhaseStartMs = now;
+        } else if (shotPhase == ShotPhase.FIRING && now - shotPhaseStartMs >= GATE_OPEN_MS) {
+            gateServo.setPosition(GATE_START);
+            shotPhase = ShotPhase.IDLE;
+        }
+    }
+
     /** Gate to GATE_SHOOT, wait GATE_OPEN_MS, then gate back to GATE_START. */
     public Command shoot() {
         return instant(() -> gateServo.setPosition(GATE_SHOOT))
@@ -101,6 +161,7 @@ public class Outtake implements Mechanism {
 
     /** Stops the shooter motor right now. Use this in an OpMode's end(). */
     public void stopNow() {
+        shotPhase = ShotPhase.IDLE;
         shooterMotor.setThrottle(0.0);
         shooterMotor.update();
     }
@@ -117,12 +178,12 @@ public class Outtake implements Mechanism {
         shooterMotor.getVelocityConstants().setKI(gainI);
         shooterMotor.getVelocityConstants().setKD(gainD);
         shooterMotor.getVelocityConstants().setKV(gainF); // NextFTC calls F "kV".
+        updateShot();
         addTelemetry(panels);
     }
 
     /** Shooter readouts (target and actual RPM) for Panels. */
     private void addTelemetry(TelemetryManager panels) {
-        panels.addData("Shooter target RPM", targetRpm);
         panels.addData("Shooter RPM", actualRpm());
     }
 }

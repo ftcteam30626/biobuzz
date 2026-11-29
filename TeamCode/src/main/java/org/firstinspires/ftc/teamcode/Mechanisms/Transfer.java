@@ -1,9 +1,6 @@
 package org.firstinspires.ftc.teamcode.Mechanisms;
 
-import com.bylazar.telemetry.PanelsTelemetry;     // The one Panels manager shared by the whole robot.
-import com.bylazar.telemetry.TelemetryManager;    // The Panels object this mechanism adds its readouts to.
-
-import dev.nextftc.hardware.actuators.NextMotor;  // NextFTC's motor. Also gives power and current readings.
+import dev.nextftc.hardware.actuators.NextMotor;  // NextFTC's motor.
 import dev.nextftc.robot.Mechanism;
 
 /*
@@ -13,8 +10,8 @@ import dev.nextftc.robot.Mechanism;
  *   TransferMotor = motor that moves balls from the intake to the shooter
  *
  * HOW IT WORKS:
- *   - Turned on and off by setOn(). Intake.toggleWith(transfer) calls it together with the intake.
- *   - periodic() publishes this mechanism's readouts to Panels every loop.
+ *   - setOn(true) / stopNow() start and stop it. Starts forward.
+ *   - toggleReverse() flips the direction, also while running (same as Intake).
  */
 public class Transfer implements Mechanism {
 
@@ -23,55 +20,39 @@ public class Transfer implements Mechanism {
 
     // ---- Hardware ----
     public final NextMotor transferMotor = new NextMotor("TransferMotor");
-    private final TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
 
-    private boolean reversed;
+    private boolean on = false;
+    private boolean reversed = false;   // Starts forward.
 
-    public Transfer() {
-        setReversed(false); // Starts forward.
-    }
-
-    /** Flips the transfer motor between FORWARD and REVERSE. A plain method, not a Command. */
-    public void toggleReverse() {
-        setReversed(!reversed);
-    }
-
-    private void setReversed(boolean reverse) {
-        reversed = reverse;
-        transferMotor.setDirection(reverse ? NextMotor.Direction.REVERSE : NextMotor.Direction.FORWARD);
-        // The motor only uses the new direction when power is sent again (see Intake.setReversed).
-        if (running) {
-            transferMotor.setThrottle(0.0);
-            transferMotor.update();
-            transferMotor.setThrottle(TRANSFER_POWER);
-            transferMotor.update();
-        }
-    }
-
-    /** Turns the transfer on at TRANSFER_POWER, or off. A plain method, not a Command. */
+    /** Turns the transfer on or off. A plain method, not a Command. */
     public void setOn(boolean on) {
-        if (on) setReversed(false); // Every run starts the transfer FORWARD, even if B changed it in an earlier run.
-        running = on;
-        transferMotor.setThrottle(on ? TRANSFER_POWER : 0.0);
+        if (on) reversed = false; // Every run starts forward, even if B changed it in an earlier run.
+        this.on = on;
+        applyPower();
     }
 
-    private boolean running = false; // true while the transfer is on.
+    /** Flips the transfer between reverse and forward. A plain method, not a Command. */
+    public void toggleReverse() {
+        reversed = !reversed;
+        applyPower();
+    }
 
-    /** Stops the motor right now. Use this in an OpMode's end(). */
+    /** True if the transfer is set to reverse. */
+    public boolean isReversed() { return reversed; }
+
+    /** Stops the transfer right now. Use this in an OpMode's end(), because commands don't run after STOP. */
     public void stopNow() {
-        transferMotor.setThrottle(0.0);
+        on = false;
+        applyPower();
         transferMotor.update();
     }
 
-    // Runs every loop automatically (FearOfBot lists this mechanism).
-    @Override
-    public void periodic() {
-        addTelemetry(panels);
+    // Full forward, full reverse, or off.
+    private void applyPower() {
+        double power = on ? TRANSFER_POWER : 0.0;
+        transferMotor.setThrottle(reversed ? -power : power);
     }
 
-    /** Transfer readouts (power and current) for Panels. */
-    private void addTelemetry(TelemetryManager panels) {
-        panels.addData("Transfer power", transferMotor.getThrottle());
-        panels.addData("Transfer current (A)", transferMotor.getCurrent().getMagnitude());
-    }
+    @Override
+    public void periodic() {}
 }
