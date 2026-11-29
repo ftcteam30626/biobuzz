@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.Mechanisms;
 
-import com.bylazar.telemetry.TelemetryManager;      // The Panels object the robot hands us to fill.
+import com.bylazar.telemetry.PanelsTelemetry;       // The one Panels manager shared by the whole robot.
+import com.bylazar.telemetry.TelemetryManager;      // The Panels object this mechanism adds its readouts to.
 import com.pedropathing.ivy.Command;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -18,6 +19,7 @@ public class Drivetrain implements Mechanism {
     private DcMotor rightBack;
 
     // Readings only. Set by init(); null until then.
+    private final TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
     private VoltageSensor batteryVoltage;
     private double lastTurn = 0.0; // Turn power sent in the last drive() call.
 
@@ -75,12 +77,15 @@ public class Drivetrain implements Mechanism {
         drive(0, 0, 0);
     }
 
-    /** Drive readouts (battery voltage, turn power) for Panels and the Driver Station. */
-    public void addTelemetry(TelemetryManager panels) {
+    // Runs every loop automatically (FearOfBot lists this mechanism).
+    @Override
+    public void periodic() {
+        addTelemetry(panels);
+    }
+
+    /** Drive readouts (battery voltage, turn power) for Panels. */
+    private void addTelemetry(TelemetryManager panels) {
         if (batteryVoltage != null) panels.addData("Battery voltage (V)", batteryVoltage.getVoltage());
         panels.addData("Turn power", lastTurn);
     }
-
-    @Override
-    public void periodic() {}
 }

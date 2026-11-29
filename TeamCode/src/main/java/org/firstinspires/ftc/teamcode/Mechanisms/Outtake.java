@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.Mechanisms;
 
-import com.bylazar.telemetry.TelemetryManager;   // The Panels object the robot hands us to fill.
+import com.bylazar.telemetry.PanelsTelemetry;    // The one Panels manager shared by the whole robot.
+import com.bylazar.telemetry.TelemetryManager;   // The Panels object this mechanism adds its readouts to.
 import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.commands.Commands;
 import com.qualcomm.robotcore.util.Range;        // Keeps the shooter speed between 0 and MAX_RPM.
@@ -21,7 +22,7 @@ import dev.nextftc.units.Units;
  *   - begin() puts the gate at GATE_START and spins the motor to TARGET_RPM.
  *   - changeTargetRpm() speeds the shooter up or down while it runs (used by the tester OpModes).
  *   - shoot() is the only Command: gate -> GATE_SHOOT, wait GATE_OPEN_MS, gate -> GATE_START.
- *   - addTelemetry(panels) adds this mechanism's readouts. FearOfBot.sendTelemetry() calls it.
+ *   - periodic() publishes this mechanism's readouts (target and actual RPM) to Panels every loop.
  */
 public class Outtake implements Mechanism {
 
@@ -33,7 +34,7 @@ public class Outtake implements Mechanism {
     public static long GATE_OPEN_MS = 3000;   // How long the gate stays at GATE_SHOOT.
 
     // ---- PIDF gains (copied from the Shooter tuning; retune if needed) ----
-    public static double kP = 0.005;
+    public static double kP = 0.007;
     public static double kI = 0.0;
     public static double kD = 0.0;
     public static double kF = 0.00025;
@@ -47,8 +48,30 @@ public class Outtake implements Mechanism {
     // -1 turns off NextFTC's "skip if same position" caching, so the gate is always re-sent its position.
     private final NextServo gateServo = new NextServo("GateServo", -1.0);
 
+    private final TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
+
     // The speed the shooter is commanded to hold right now. Not final: changeTargetRpm() moves it.
     private double targetRpm = TARGET_RPM;
+
+    // The gains periodic() sends to the motor. Start at the defaults above; setGains() changes them at runtime.
+    private double gainP = kP;
+    private double gainI = kI;
+    private double gainD = kD;
+    private double gainF = kF;
+
+    /** Sets the PIDF gains used from now on, without changing the defaults. Tuner OpModes use this. */
+    public void setGains(double p, double i, double d, double f) {
+        gainP = p;
+        gainI = i;
+        gainD = d;
+        gainF = f;
+    }
+
+    /** Sets the shooter to an exact RPM, clipped to 0..MAX_RPM, and sends it to the motor. */
+    public void setTargetRpm(double rpm) {
+        targetRpm = Range.clip(rpm, 0, MAX_RPM);
+        shooterMotor.setVelocitySetpoint(Units.getRpm(targetRpm));
+    }
 
     /**
      * Sets the gate to GATE_START and spins the shooter motor to TARGET_RPM.
@@ -87,18 +110,19 @@ public class Outtake implements Mechanism {
         return shooterMotor.getEncoderVelocity().into(Units.RotationsPerMinute);
     }
 
-    /** Shooter readouts (target and actual RPM) for Panels and the Driver Station. */
-    public void addTelemetry(TelemetryManager panels) {
-        panels.addData("Shooter target RPM", targetRpm);
-        panels.addData("Shooter RPM", actualRpm());
-    }
-
-    // Runs every loop automatically.
+    // Runs every loop automatically (FearOfBot lists this mechanism).
     @Override
     public void periodic() {
-        shooterMotor.getVelocityConstants().setKP(kP);
-        shooterMotor.getVelocityConstants().setKI(kI);
-        shooterMotor.getVelocityConstants().setKD(kD);
-        shooterMotor.getVelocityConstants().setKV(kF); // NextFTC calls F "kV".
+        shooterMotor.getVelocityConstants().setKP(gainP);
+        shooterMotor.getVelocityConstants().setKI(gainI);
+        shooterMotor.getVelocityConstants().setKD(gainD);
+        shooterMotor.getVelocityConstants().setKV(gainF); // NextFTC calls F "kV".
+        addTelemetry(panels);
+    }
+
+    /** Shooter readouts (target and actual RPM) for Panels. */
+    private void addTelemetry(TelemetryManager panels) {
+        panels.addData("Shooter target RPM", targetRpm);
+        panels.addData("Shooter RPM", actualRpm());
     }
 }

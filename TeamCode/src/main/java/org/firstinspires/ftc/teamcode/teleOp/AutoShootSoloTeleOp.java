@@ -114,7 +114,7 @@ public class AutoShootSoloTeleOp extends OpMode {
     @Override
     public void loop() {
         long now = System.currentTimeMillis();
-        limelight.periodic(); // Reads the latest Limelight result.
+        limelight.readVision(); // Reads the latest Limelight result (this OpMode prints its own telemetry).
 
         // ---- Drive, with LT to align ----
         double forward = -gamepad1.left_stick_y;

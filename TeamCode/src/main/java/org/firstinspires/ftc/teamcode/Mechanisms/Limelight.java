@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.Mechanisms;
 
-import com.bylazar.telemetry.TelemetryManager;      // The Panels object the robot hands us to fill.
+import com.bylazar.telemetry.PanelsTelemetry;      // The one Panels manager shared by the whole robot.
+import com.bylazar.telemetry.TelemetryManager;      // The Panels object this mechanism adds its readouts to.
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
@@ -45,7 +46,9 @@ public class Limelight implements Mechanism {
     // ---- Hardware ----
     private Limelight3A limelight;
 
-    // ---- Latest readings (updated in periodic) ----
+    private final TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
+
+    // ---- Latest readings (updated in readVision) ----
     private LLResult result;
     private double tagYawDeg = Double.NaN;
     private double centerBearingDeg = Double.NaN;   // + = hive center is to the right.
@@ -96,19 +99,19 @@ public class Limelight implements Mechanism {
     public boolean resultValid() { return result != null && result.isValid(); }
     public int pipelineIndex() { return result == null ? -1 : (int) result.getPipelineIndex(); }
 
-    /** Limelight readouts (align mode, tag status, hive distance) for Panels and the Driver Station. Prints nothing until init(). */
-    public void addTelemetry(TelemetryManager panels) {
-        if (limelight == null) return; // init() has not run in this OpMode.
-        panels.addData("Align mode", mode);
-        panels.addData("Limelight valid", resultValid());
-        panels.addData("Pipeline index", pipelineIndex());
-        double distanceCm = hiveDistanceCm();
-        panels.addData("Distance (cm)", Double.isNaN(distanceCm) ? "--" : String.valueOf(Math.round(distanceCm)));
-    }
-
     // Runs every loop automatically (FearOfBot lists this mechanism).
     @Override
     public void periodic() {
+        readVision();
+        addTelemetry(panels);
+    }
+
+    /**
+     * Reads the latest Limelight result and works out the tag yaw, hive bearing, and distance.
+     * periodic() calls this. An OpMode that does not use FearOfBot (e.g. AutoShootSoloTeleOp)
+     * calls it directly, so it does not publish to Panels.
+     */
+    public void readVision() {
         if (limelight == null) return; // init() has not been called in this OpMode.
 
         result = limelight.getLatestResult();
@@ -127,6 +130,16 @@ public class Limelight implements Mechanism {
                                 + hiveCenter[2] * hiveCenter[2]);
             }
         }
+    }
+
+    /** Limelight readouts (align mode, tag status, hive distance) for Panels. Prints nothing until init(). */
+    private void addTelemetry(TelemetryManager panels) {
+        if (limelight == null) return; // init() has not run in this OpMode.
+        panels.addData("Align mode", mode);
+        panels.addData("Limelight valid", resultValid());
+        panels.addData("Pipeline index", pipelineIndex());
+        double distanceCm = hiveDistanceCm();
+        panels.addData("Distance (cm)", Double.isNaN(distanceCm) ? "--" : String.valueOf(Math.round(distanceCm)));
     }
 
     /** Turn power toward the error, with a small push so the robot doesn't stall short of center. */

@@ -23,7 +23,6 @@ import java.util.Locale;
 import dev.nextftc.robot.opmode.NextOpMode;   // Base class for NextFTC OpModes.
 import dev.nextftc.robot.opmode.NextTeleop;   // Puts this OpMode in the Driver Station's TeleOp list.
 import dev.nextftc.robot.triggers.CommandGamepad;
-import dev.nextftc.units.Units;               // Converts RPM to the units the shooter motor uses.
 
 /*
  * MECHANISMS SHOT LOG TELEOP (NextFTC)
@@ -107,8 +106,7 @@ public class MechanismsShotLogTeleOp extends NextOpMode {
         super(robot);
         this.robot = robot;
 
-        robot.intake.init(hardwareMap);   // Readings (power, current, voltage).
-        robot.transfer.init(hardwareMap); // Readings (power, current).
+        robot.intake.init(hardwareMap);   // Battery voltage for the intake readout.
 
         // Keep the intake toggle from MechanismsTeleOp.
         CommandGamepad driver = new CommandGamepad(gamepad1);
@@ -270,7 +268,7 @@ public class MechanismsShotLogTeleOp extends NextOpMode {
     // ---- Helpers ----
 
     private double actualRpm() {
-        return robot.outtake.shooterMotor.getEncoderVelocity().into(Units.RotationsPerMinute);
+        return robot.outtake.actualRpm();
     }
 
     /** Robot heading (yaw) in degrees from the Pinpoint, or NaN if it is not there. */

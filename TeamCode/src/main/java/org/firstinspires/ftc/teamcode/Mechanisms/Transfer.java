@@ -1,11 +1,9 @@
 package org.firstinspires.ftc.teamcode.Mechanisms;
 
-import com.bylazar.telemetry.TelemetryManager;       // The Panels object the robot hands us to fill.
-import com.qualcomm.robotcore.hardware.DcMotorEx;    // SDK motor, used to read power and current.
-import com.qualcomm.robotcore.hardware.HardwareMap;
-import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
+import com.bylazar.telemetry.PanelsTelemetry;     // The one Panels manager shared by the whole robot.
+import com.bylazar.telemetry.TelemetryManager;    // The Panels object this mechanism adds its readouts to.
 
-import dev.nextftc.hardware.actuators.NextMotor;
+import dev.nextftc.hardware.actuators.NextMotor;  // NextFTC's motor. Also gives power and current readings.
 import dev.nextftc.robot.Mechanism;
 
 /*
@@ -16,7 +14,7 @@ import dev.nextftc.robot.Mechanism;
  *
  * HOW IT WORKS:
  *   - Turned on and off by setOn(). Intake.toggleWith(transfer) calls it together with the intake.
- *   - addTelemetry(panels) adds this mechanism's readouts. FearOfBot.sendTelemetry() calls it.
+ *   - periodic() publishes this mechanism's readouts to Panels every loop.
  */
 public class Transfer implements Mechanism {
 
@@ -25,9 +23,9 @@ public class Transfer implements Mechanism {
 
     // ---- Hardware ----
     public final NextMotor transferMotor = new NextMotor("TransferMotor");
+    private final TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
 
     private boolean reversed;
-    private DcMotorEx sdkMotor; // Same "TransferMotor" as transferMotor, used only for power and current readings.
 
     public Transfer() {
         setReversed(false); // Starts forward.
@@ -41,24 +39,23 @@ public class Transfer implements Mechanism {
     private void setReversed(boolean reverse) {
         reversed = reverse;
         transferMotor.setDirection(reverse ? NextMotor.Direction.REVERSE : NextMotor.Direction.FORWARD);
-    }
-
-    /** Finds the motor for readings. Call once from the OpMode constructor. */
-    public void init(HardwareMap hardwareMap) {
-        sdkMotor = hardwareMap.tryGet(DcMotorEx.class, "TransferMotor");
-    }
-
-    /** Transfer readouts (power and current) for Panels and the Driver Station. */
-    public void addTelemetry(TelemetryManager panels) {
-        if (sdkMotor == null) return; // init() has not run in this OpMode.
-        panels.addData("Transfer power", sdkMotor.getPower());
-        panels.addData("Transfer current (A)", sdkMotor.getCurrent(CurrentUnit.AMPS));
+        // The motor only uses the new direction when power is sent again (see Intake.setReversed).
+        if (running) {
+            transferMotor.setThrottle(0.0);
+            transferMotor.update();
+            transferMotor.setThrottle(TRANSFER_POWER);
+            transferMotor.update();
+        }
     }
 
     /** Turns the transfer on at TRANSFER_POWER, or off. A plain method, not a Command. */
     public void setOn(boolean on) {
+        if (on) setReversed(false); // Every run starts the transfer FORWARD, even if B changed it in an earlier run.
+        running = on;
         transferMotor.setThrottle(on ? TRANSFER_POWER : 0.0);
     }
+
+    private boolean running = false; // true while the transfer is on.
 
     /** Stops the motor right now. Use this in an OpMode's end(). */
     public void stopNow() {
@@ -66,6 +63,15 @@ public class Transfer implements Mechanism {
         transferMotor.update();
     }
 
+    // Runs every loop automatically (FearOfBot lists this mechanism).
     @Override
-    public void periodic() {}
+    public void periodic() {
+        addTelemetry(panels);
+    }
+
+    /** Transfer readouts (power and current) for Panels. */
+    private void addTelemetry(TelemetryManager panels) {
+        panels.addData("Transfer power", transferMotor.getThrottle());
+        panels.addData("Transfer current (A)", transferMotor.getCurrent().getMagnitude());
+    }
 }

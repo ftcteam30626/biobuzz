@@ -58,8 +58,7 @@ public class AlignTestTeleOp extends NextOpMode {
         super(robot);
         this.robot = robot;
 
-        robot.intake.init(hardwareMap);   // Readings (power, current, voltage).
-        robot.transfer.init(hardwareMap); // Readings (power, current).
+        robot.intake.init(hardwareMap);   // Battery voltage for the intake readout.
 
         // Intake toggle, same as MechanismsTeleOp.
         CommandGamepad driver = new CommandGamepad(gamepad1);
