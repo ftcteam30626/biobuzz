@@ -135,11 +135,8 @@ public class Limelight implements Mechanism {
     /** Limelight readouts (align mode, tag status, hive distance) for Panels. Prints nothing until init(). */
     private void addTelemetry(TelemetryManager panels) {
         if (limelight == null) return; // init() has not run in this OpMode.
-        panels.addData("Align mode", mode);
-        panels.addData("Limelight valid", resultValid());
-        panels.addData("Pipeline index", pipelineIndex());
         double distanceCm = hiveDistanceCm();
-        panels.addData("Distance (cm)", Double.isNaN(distanceCm) ? "--" : String.valueOf(Math.round(distanceCm)));
+        panels.addData("Distance from tag", Double.isNaN(distanceCm) ? "--" : String.valueOf(Math.round(distanceCm)));
     }
 
     /** Turn power toward the error, with a small push so the robot doesn't stall short of center. */
@@ -156,6 +153,10 @@ public class Limelight implements Mechanism {
      */
     private static double hiveTagOffsetIn(int id) {
         switch (id) {
+            case 30: return -6.5;
+            case 31: return -2.75;
+            case 32: return 2.75;
+            case 33: return 6.5;
             case 34: return -6.5;
             case 35: return -2.75;
             case 36: return 2.75;
