@@ -22,6 +22,9 @@ import org.firstinspires.ftc.teamcode.teleOp.FearOfBot;
  *   Y              = flip intake motor direction (starts REVERSE)
  *   B              = flip transfer motor direction (starts FORWARD)
  *
+ * CONTROLS (gamepad 2):
+ *   A              = HOLD to flush: intake and transfer run opposite to normal
+ *
  * The shooter RPM change only lives in this OpMode (kept by Outtake until the next PLAY).
  * Outtake.TARGET_RPM is not changed.
  * TELEMETRY: every mechanism shows its own readouts, sent by robot.sendTelemetry().
@@ -69,6 +72,10 @@ public class ShooterRpmTestingTeleOp extends NextOpMode {
         double turn = robot.limelight.turnPower(aligning, gamepad1.right_stick_x);
         robot.drivetrain.drive(forward, strafe, turn);
 
+        // ---- Flush (gamepad 2): hold A to run intake and transfer opposite to normal. ----
+        boolean flushHeld = gamepad2.a;
+        robot.intake.setFlushing(flushHeld);
+        robot.transfer.setFlushing(flushHeld);
         robot.sendTelemetry(telemetry);
     }
 

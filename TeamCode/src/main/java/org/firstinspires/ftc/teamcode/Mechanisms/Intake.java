@@ -29,10 +29,17 @@ public class Intake implements Mechanism {
 
     private boolean on = false;
     private boolean reversed = true;     // Starts reversed.
+    private boolean flushing = false;    // True while flushing: runs opposite to normal, even if not on.
 
     /** Finds the battery sensor for the voltage readout. Call once from the OpMode constructor. */
     public void init(HardwareMap hardwareMap) {
         batteryVoltage = hardwareMap.voltageSensor.iterator().next();
+    }
+
+    /** Hold true to flush (run opposite to normal). Set false to go back to normal. A plain method, not a Command. */
+    public void setFlushing(boolean flushing) {
+        this.flushing = flushing;
+        applyPower();
     }
 
     /** Flips the intake between reverse and forward. A plain method, not a Command. */
@@ -56,13 +63,19 @@ public class Intake implements Mechanism {
     /** Stops the intake right now. Use this in an OpMode's end(), because commands don't run after STOP. */
     public void stopNow() {
         on = false;
+        flushing = false;
         applyPower();
         intakeMotor.update();
     }
 
-    // Full forward, full reverse, or off.
+    // Full forward, full reverse, or off. Flushing runs the opposite way from normal.
     private void applyPower() {
-        intakeMotor.setThrottle(on ? (reversed ? -1.0 : 1.0) : 0.0);
+        double normal = reversed ? -1.0 : 1.0;
+        if (flushing) {
+            intakeMotor.setThrottle(-normal);
+        } else {
+            intakeMotor.setThrottle(on ? normal : 0.0);
+        }
     }
 
     // Runs every loop automatically (FearOfBot lists this mechanism).
