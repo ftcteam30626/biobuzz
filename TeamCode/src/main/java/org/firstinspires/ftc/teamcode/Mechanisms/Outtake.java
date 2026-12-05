@@ -29,8 +29,8 @@ public class Outtake implements Mechanism {
     // ---- Settings ----
     public static double TARGET_RPM = 2000;   // Speed the shooter starts at (begin() resets to this).
     public static double MAX_RPM = 6000;      // Highest speed changeTargetRpm() allows. Bare motor top speed.
-    public static double GATE_START = 0.75;    // Gate position at rest.
-    public static double GATE_SHOOT = 0.5;    // Gate position while shooting.
+    public static double GATE_START = 0.6;    // Gate position at rest.
+    public static double GATE_SHOOT = 0.45;    // Gate position while shooting.
     public static long GATE_OPEN_MS = 1500;   // How long the gate stays at GATE_SHOOT.
     public static double RPM_TOLERANCE = 20;  // requestShot() opens the gate only when the shooter is within this many RPM of target.
     public static long SHOT_WAIT_MS = 1500;   // If the shooter hasn't reached tolerance by then, requestShot() fires anyway.
@@ -70,8 +70,8 @@ public class Outtake implements Mechanism {
     }
 
     // ---- Distance -> RPM table (measured: distance in cm, RPM that worked) ----
-    private static final double[] TABLE_CM  = {131, 140, 150, 160, 175, 180, 195, 200, 210}; // Sorted by distance.
-    private static final double[] TABLE_RPM = {1900, 1940, 1985, 1980, 2030, 2110, 2180, 2140, 2200};
+    private static final double[] TABLE_CM  = {131, 140, 160, 170, 175, 180, 183, 190, 200, 210}; // Sorted by distance.
+    private static final double[] TABLE_RPM = {1950, 1980, 1920, 1940, 2050, 2145, 2110, 2120, 2135, 2220};
 
     /**
      * RPM that worked at this distance (cm). Between two table rows it is interpolated;
@@ -185,5 +185,6 @@ public class Outtake implements Mechanism {
     /** Shooter readouts (target and actual RPM) for Panels. */
     private void addTelemetry(TelemetryManager panels) {
         panels.addData("Shooter RPM", actualRpm());
+        panels.addData("Target RPM", targetRpm());
     }
 }
