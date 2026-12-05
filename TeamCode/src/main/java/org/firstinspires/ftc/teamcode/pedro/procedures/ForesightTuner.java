@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.pedropathing.procedures;
+package org.firstinspires.ftc.teamcode.pedro.procedures;
 
 import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.drivetrain.Drivetrain;
@@ -12,6 +12,7 @@ import com.pedropathing.utils.Angle;
 import com.pedropathing.utils.Utils;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.RobotLog;
 
 import java.util.*;
 import java.util.function.Function;
@@ -36,14 +37,18 @@ public class ForesightTuner extends Procedure {
         awaitInputs(distanceInput);
 
         double forwardVelocity = step(new ForwardVelocity(localizerFunction, drivetrainFunction, distance.get()));
+        report("Live: Max Forward Velocity (in/s)", forwardVelocity);
         double strafeVelocity = step(new StrafeVelocity(localizerFunction, drivetrainFunction, distance.get()));
+        report("Live: Max Strafe Velocity (in/s)", strafeVelocity);
 
         Inputs velocityInput = inputs("Velocity", "The velocity to drive to in inches for the Max Achievable Forward and Strafe Deceleration Identifiers");
         Inputs.Field<Double> velocity = velocityInput.d("Velocity").withDefault(30.0);
         awaitInputs(velocityInput);
 
         double forwardDeceleration = step(new ForwardDeceleration(localizerFunction, drivetrainFunction, velocity.get()));
+        report("Live: Forward Deceleration (in/s^2)", forwardDeceleration);
         double strafeDeceleration = step(new StrafeDeceleration(localizerFunction, drivetrainFunction, velocity.get()));
+        report("Live: Strafe Deceleration (in/s^2)", strafeDeceleration);
 
         List<Double> headingBraking = step(new HeadingBraking(localizerFunction, drivetrainFunction));
         double heading = step(new HeadingTuner(localizerFunction, drivetrainFunction));
@@ -110,31 +115,41 @@ public class ForesightTuner extends Procedure {
         result("brake kV", brake);
 
         code(Language.JAVA,
-        "public static ForesightConfig foresightConfig = new ForesightConfig(\n" +
-                "            c -> {\n" +
-                "                Controller primaryTranslationalForward = Controller.proportional("+forwardTranslationalPrimary+");\n" +
-                "                Controller secondaryTranslationalForward = Controller.proportional("+forwardTranslationalSecondary+");\n" +
-                "                Controller primaryTranslationalLateral = Controller.proportional("+strafeTranslationalPrimary+");\n" +
-                "                Controller secondaryTranslationalLateral = Controller.proportional("+strafeTranslationalSecondary+");\n" +
-                "\n" +
-                "                c.forwardTranslational.set(Controller.piecewise(secondaryTranslationalForward).put(2.5, primaryTranslationalForward));\n" +
-                "                c.strafeTranslational.set(Controller.piecewise(secondaryTranslationalLateral).put(2.5, primaryTranslationalLateral));\n" +
-                "\n" +
-                "                c.coast.set(Controller.proportionalFeedforward("+coast+"));\n" +
-                "                c.brake.set(Controller.proportionalFeedforward("+brake+"));\n" +
-                "\n" +
-                "                c.headingFeedback.set(Controller.proportional("+heading+"));\n" +
-                "                c.headingBrakeCoefficients.set(Vector2D.cartesian("+headingLinear+", "+headingQuadratic+"));\n" +
-                "\n" +
-                "                c.linearBrakeCoefficients.set(Matrix.diag("+forwardLinear+", "+strafeLinear+"));\n" +
-                "                c.quadraticBrakeCoefficients.set(Matrix.diag("+forwardQuadratic+", "+strafeQuadratic+"));\n" +
-                "\n" +
-                "                c.maxAchievableForwardVelocity.set("+forwardVelocity+");\n" +
-                "                c.maxAchievableStrafeVelocity.set("+strafeVelocity+");\n" +
-                "                c.naturalForwardDeceleration.set("+forwardDeceleration+");\n" +
-                "                c.naturalStrafeDeceleration.set("+strafeDeceleration+");\n" +
-                "            }\n" +
-                "    );");
+                "public static ForesightConfig foresightConfig = new ForesightConfig(\n" +
+                        "            c -> {\n" +
+                        "                Controller primaryTranslationalForward = Controller.proportional("+forwardTranslationalPrimary+");\n" +
+                        "                Controller secondaryTranslationalForward = Controller.proportional("+forwardTranslationalSecondary+");\n" +
+                        "                Controller primaryTranslationalLateral = Controller.proportional("+strafeTranslationalPrimary+");\n" +
+                        "                Controller secondaryTranslationalLateral = Controller.proportional("+strafeTranslationalSecondary+");\n" +
+                        "\n" +
+                        "                c.forwardTranslational.set(Controller.piecewise(secondaryTranslationalForward).put(2.5, primaryTranslationalForward));\n" +
+                        "                c.strafeTranslational.set(Controller.piecewise(secondaryTranslationalLateral).put(2.5, primaryTranslationalLateral));\n" +
+                        "\n" +
+                        "                c.coast.set(Controller.proportionalFeedforward("+coast+"));\n" +
+                        "                c.brake.set(Controller.proportionalFeedforward("+brake+"));\n" +
+                        "\n" +
+                        "                c.headingFeedback.set(Controller.proportional("+heading+"));\n" +
+                        "                c.headingBrakeCoefficients.set(Vector2D.cartesian("+headingLinear+", "+headingQuadratic+"));\n" +
+                        "\n" +
+                        "                c.linearBrakeCoefficients.set(Matrix.diag("+forwardLinear+", "+strafeLinear+"));\n" +
+                        "                c.quadraticBrakeCoefficients.set(Matrix.diag("+forwardQuadratic+", "+strafeQuadratic+"));\n" +
+                        "\n" +
+                        "                c.maxAchievableForwardVelocity.set("+forwardVelocity+");\n" +
+                        "                c.maxAchievableStrafeVelocity.set("+strafeVelocity+");\n" +
+                        "                c.naturalForwardDeceleration.set("+forwardDeceleration+");\n" +
+                        "                c.naturalStrafeDeceleration.set("+strafeDeceleration+");\n" +
+                        "            }\n" +
+                        "    );");
+    }
+
+    /**
+     * Shows a step's value as soon as the step ends. The tuning page only shows results at the very
+     * end, so this uses a confirmation prompt, which the page displays immediately. The value is
+     * also written to the Robot Controller log (tag ForesightTuner).
+     */
+    private void report(String name, double value) throws InterruptedException {
+        RobotLog.ii("ForesightTuner", "%s = %.3f", name, value);
+        confirmation(name, String.format(Locale.US, "Measured value: %.3f. Press confirm to continue.", value));
     }
 
     /**
@@ -215,7 +230,7 @@ class ForwardVelocity extends TuningOpMode<Double> {
         drivetrain.stop();
         double average = 0;
         for (double velocity : velocities) {
-                average += velocity;
+            average += velocity;
         }
         average /= velocities.size();
         return average;
@@ -320,10 +335,15 @@ class ForwardDeceleration extends TuningOpMode<Double> {
 
         drivetrain.drive(power, false);
 
+        int overCount = 0;
         while (!stopping) {
             localizer.update();
             double currentVelocity = localizer.twist().toVector2D().x();
-            if (Math.abs(currentVelocity) > velocity) {
+            overCount = Math.abs(currentVelocity) > velocity ? overCount + 1 : 0;
+            telemetry.addData("Forward velocity (in/s)", currentVelocity);
+            telemetry.addData("Target (in/s)", velocity);
+            telemetry.update();
+            if (overCount >= 5) {
                 previousVelocity = currentVelocity;
                 previousTimeNano = System.nanoTime();
 
@@ -414,10 +434,17 @@ class StrafeDeceleration extends TuningOpMode<Double> {
 
         drivetrain.drive(power, false);
 
+        // Require several readings in a row above the target so a single Pinpoint spike
+        // at the start cannot end the step early.
+        int overCount = 0;
         while (!stopping) {
             localizer.update();
             double currentVelocity = localizer.twist().toVector2D().y();
-            if (Math.abs(currentVelocity) > velocity) {
+            overCount = Math.abs(currentVelocity) > velocity ? overCount + 1 : 0;
+            telemetry.addData("Strafe velocity (in/s)", currentVelocity);
+            telemetry.addData("Target (in/s)", velocity);
+            telemetry.update();
+            if (overCount >= 5) {
                 previousVelocity = currentVelocity;
                 previousTimeNano = System.nanoTime();
 
