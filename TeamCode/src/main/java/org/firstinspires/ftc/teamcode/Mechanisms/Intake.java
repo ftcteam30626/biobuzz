@@ -7,23 +7,33 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.VoltageSensor; // Reads the battery voltage.
 
 import dev.nextftc.hardware.actuators.NextMotor;  // NextFTC's motor.
+import dev.nextftc.hardware.actuators.NextServo;  // NextFTC's servo.
 import dev.nextftc.robot.Mechanism;               // Marks this class as one part of the robot.
+import dev.nextftc.units.Units;                   // Unit names (amps) for the current readout.
 
 /*
  * INTAKE MECHANISM
  *
  * HARDWARE (name must match the robot configuration on the Driver Station):
- *   IntakeMotor = motor that spins the intake
+ *   IntakeMotor     = motor that spins the intake
+ *   intakeGateServo = servo that opens/closes the intake gate
  *
  * HOW IT WORKS:
  *   - turnOn() / stopNow() start and stop it. Starts reversed.
  *   - toggleReverse() flips the direction, also while running.
+ *   - closeGate() / openGate() move the intake gate to INTAKE_GATE_CLOSED / INTAKE_GATE_OPEN.
  *   - periodic() publishes the intake voltage to Panels.
  */
 public class Intake implements Mechanism {
 
+    // ---- Settings ----
+    public static double INTAKE_GATE_CLOSED = 0.48; // Intake gate position when closed.
+    public static double INTAKE_GATE_OPEN = 0.9;    // Intake gate position when open.
+
     // ---- Hardware ----
     private final NextMotor intakeMotor = new NextMotor("IntakeMotor");
+    // -1 turns off NextFTC's "skip if same position" caching, so the gate is always re-sent its position.
+    private final NextServo intakeGateServo = new NextServo("intakeGateServo", -1.0);
     private final TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
     private VoltageSensor batteryVoltage; // Set by init(); null until then.
 
@@ -50,6 +60,21 @@ public class Intake implements Mechanism {
 
     /** True if the intake is set to reverse. */
     public boolean isReversed() { return reversed; }
+
+    /** Current the intake motor is drawing, in amps. */
+    public double currentAmps() {
+        return intakeMotor.getCurrent().into(Units.Amperes);
+    }
+
+    /** Moves the intake gate to INTAKE_GATE_CLOSED. A plain method, not a Command. */
+    public void closeGate() {
+        intakeGateServo.setPosition(INTAKE_GATE_CLOSED);
+    }
+
+    /** Moves the intake gate to INTAKE_GATE_OPEN. A plain method, not a Command. */
+    public void openGate() {
+        intakeGateServo.setPosition(INTAKE_GATE_OPEN);
+    }
 
     /** Starts the intake at full speed in its current direction. */
     public Command turnOn() {

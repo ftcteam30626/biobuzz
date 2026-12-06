@@ -11,6 +11,7 @@ import dev.nextftc.robot.opmode.NextTeleop;          // Puts this OpMode in the 
  *   X = shoot: sets the RPM from the hive distance (table), and opens the gate only once the shooter is at that RPM
  *   A = turn the intake and transfer on / off together
  *   LT = HOLD to align to the hive (right stick is ignored while aligning)
+ *   X shot order: intake gate opens -> align wait (ALIGN_WAIT_MS) -> shooter gate opens -> GATE_OPEN_MS -> intake gate closes -> shooter gate closes.
  *
  * TELEMETRY: every mechanism publishes its own readouts from its periodic(),
  *            sent to Panels and the Driver Station by robot.sendTelemetry().
@@ -23,16 +24,17 @@ import dev.nextftc.robot.opmode.NextTeleop;          // Puts this OpMode in the 
  * NextFTC OpModes use @NextTeleop instead of @TeleOp, and extend NextOpMode.
  * The robot (FearOfBot) is passed in automatically through the constructor.
  */
-@NextTeleop(name = "Mechanisms TeleOp", group = "NextFTC")
-public class MechanismsTeleOp extends NextOpMode {
+@NextTeleop(name = "Red Mechanisms TeleOp", group = "NextFTC")
+public class RedMechanismsTeleOp extends NextOpMode {
 
     private final FearOfBot robot; // The robot, so we can reach robot.outtake and robot.intake.
 
     private boolean lastX;                       // X from the last loop, so one press = one shot.
     private double lastDistanceCm = Double.NaN;  // Last hive distance seen; used when no tag is visible.
+    private boolean lastShotActive;              // Shot state from the last loop, to spot when it changes.
 
     // Runs once when INIT is pressed. This is where buttons get hooked up to commands.
-    public MechanismsTeleOp(FearOfBot robot) {
+    public RedMechanismsTeleOp(FearOfBot robot) {
         super(robot);       // Let NextFTC set up the robot first.
         this.robot = robot; // Save it so start() and end() can use it.
 
@@ -47,7 +49,9 @@ public class MechanismsTeleOp extends NextOpMode {
         robot.drivetrain.init(hardwareMap); // Find the drive motors (hardware map is ready now).
         robot.outtake.begin(); // Gate to GATE_START, motors to TARGET_RPM.
         robot.intake.turnOn().schedule();
+        robot.intake.closeGate(); // Intake gate starts closed.
         robot.transfer.setOn(true);
+        robot.light.startTimer(); // 2.5 minute match timer; the light blinks blue in the last 10 s.
     }
 
     // Runs every loop while PLAY is active. Drives from the sticks; LT holds the align.
@@ -55,7 +59,8 @@ public class MechanismsTeleOp extends NextOpMode {
     public void periodic() {
         double forward = -gamepad1.left_stick_y;
         double strafe = gamepad1.left_stick_x;
-        boolean aligning = gamepad1.left_trigger > 0.5;
+        // Align while LT is held, and for ALIGN_WAIT_MS after X starts a shot.
+        boolean aligning = gamepad1.left_trigger > 0.5 || robot.outtake.isAligning();
         double turn = robot.limelight.turnPower(aligning, gamepad1.right_stick_x);
         robot.drivetrain.drive(forward, strafe, turn);
 
@@ -65,6 +70,19 @@ public class MechanismsTeleOp extends NextOpMode {
         boolean xPressed = gamepad1.x && !lastX;
         lastX = gamepad1.x;
         if (xPressed && !Double.isNaN(lastDistanceCm)) robot.outtake.requestShot(lastDistanceCm);
+
+        // ---- Intake gate: opens when a shot starts. When the shooter gate's open time is over,
+        // the intake closes first, then the shooter gate closes. ----
+        boolean shotActive = robot.outtake.isShotActive();
+        if (shotActive && !lastShotActive) robot.intake.openGate();
+        if (robot.outtake.isFiringDone()) {
+            robot.intake.closeGate();
+            robot.outtake.endShot();
+        }
+        lastShotActive = shotActive;
+
+        // ---- Light: red when the intake current is above Light.AMP_THRESHOLD, otherwise off ----
+        robot.light.update(robot.intake.currentAmps());
 
         robot.sendTelemetry(telemetry);
     }
@@ -78,5 +96,7 @@ public class MechanismsTeleOp extends NextOpMode {
         robot.intake.stopNow();
         robot.transfer.stopNow();
         robot.limelight.stopNow();
+        robot.light.stopNow();
     }
+
 }
