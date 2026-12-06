@@ -21,7 +21,8 @@ import dev.nextftc.robot.Mechanism;
  *   limelight = Limelight 3A
  *
  * HOW IT WORKS:
- *   - init(hardwareMap) starts the Limelight and switches it to pipeline 1 (AprilTag).
+ *   - init(hardwareMap, alliance) starts the Limelight on that alliance's pipeline (RED = 1, BLUE = 2).
+ *     init(hardwareMap) does the same using DEFAULT_ALLIANCE.
  *   - periodic() reads the latest result every loop: tag yaw, hive center bearing, and hive distance.
  *   - turnPower(aligning, driverTurn) returns the turn to use: the align turn while aligning,
  *     otherwise the driver's turn stick.
@@ -43,8 +44,23 @@ public class Limelight implements Mechanism {
     public static double MAX_TURN_POWER = 0.6;        // Cap on turn speed.
     public static double ALIGN_DEADBAND_DEG = 1.0;    // Within this many degrees = aligned.
 
+    /** Which hive we are aiming at. Each alliance has its own Limelight pipeline and tag offsets. */
+    public enum Alliance {
+        RED(1),   // Pipeline 1, hive tags 30-37.
+        BLUE(2);  // Pipeline 2, hive tags 38-46.
+
+        public final int pipeline;
+
+        Alliance(int pipeline) { this.pipeline = pipeline; }
+    }
+
+    // Alliance used when init(hardwareMap) is called without one (test and tuning OpModes).
+    // Change this one line to switch every such OpMode between RED and BLUE.
+    public static final Alliance DEFAULT_ALLIANCE = Alliance.RED;
+
     // ---- Hardware ----
     private Limelight3A limelight;
+    private Alliance alliance = DEFAULT_ALLIANCE;      // Set by init(); picks the pipeline and tag offsets.
 
     private final TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
 
@@ -55,12 +71,24 @@ public class Limelight implements Mechanism {
     private double hiveDistanceIn = Double.NaN;     // Camera to hive center, inches.
     private String mode = "DRIVING";
 
-    /** Starts the Limelight and switches it to pipeline 1 (AprilTag). Call once from the OpMode constructor. */
+    /**
+     * Same as init(hardwareMap, DEFAULT_ALLIANCE). Use this in test/tuning OpModes that
+     * don't care which alliance they are on, so the alliance can never be "forgotten".
+     */
     public void init(HardwareMap hardwareMap) {
+        init(hardwareMap, DEFAULT_ALLIANCE);
+    }
+
+    /**
+     * Starts the Limelight on this alliance's pipeline and uses this alliance's hive tag offsets.
+     * Call once from the OpMode constructor. The Red and Blue TeleOps each pass their own alliance.
+     */
+    public void init(HardwareMap hardwareMap, Alliance alliance) {
+        this.alliance = alliance;
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.setPollRateHz(100);
         limelight.start();
-        limelight.pipelineSwitch(1); // Pipeline 1 = AprilTag.
+        limelight.pipelineSwitch(alliance.pipeline);
     }
 
     /** Stops the Limelight right now. Use this in an OpMode's end(). */
@@ -148,10 +176,23 @@ public class Limelight implements Mechanism {
 
     /**
      * Offset (inches) of a hive tag from the hive cluster center, measured along the face.
-     * Positive = right of center when looking at the hive. NaN if the tag is not a hive tag.
-     * Values are from the 2026 field figure (tags 20-23, 3.75 in apart, cluster center between 21 and 22).
+     * Positive = right of center when looking at the hive. NaN if the tag is not a hive tag for the current alliance.
+     * RED tags 30-37, BLUE tags 38-46 (44 is not in the blue list). Values are from the 2026 field figure.
      */
-    private static double hiveTagOffsetIn(int id) {
+    private double hiveTagOffsetIn(int id) {
+        if (alliance == Alliance.BLUE) {
+            switch (id) {
+                case 38: return 6.5;
+                case 39: return 2.75;
+                case 40: return -2.75;
+                case 41: return -6.5;
+                case 42: return 6.5;
+                case 43: return 2.75;
+                case 44: return -2.75;
+                case 45: return -6.5;
+                default: return Double.NaN;
+            }
+        }
         switch (id) {
             case 30: return -6.5;
             case 31: return -2.75;
@@ -169,7 +210,7 @@ public class Limelight implements Mechanism {
      * Estimated hive cluster center in camera space (x, y, z, inches), averaged over every visible hive tag.
      * Returns null if no hive tag has a pose.
      */
-    private static double[] hiveCenterCameraIn(LLResult result) {
+    private double[] hiveCenterCameraIn(LLResult result) {
         if (result.getFiducialResults() == null) return null;
         double sumX = 0.0, sumY = 0.0, sumZ = 0.0;
         int count = 0;

@@ -21,6 +21,7 @@ import dev.nextftc.units.Units;                   // Unit names (amps) for the c
  * HOW IT WORKS:
  *   - turnOn() / stopNow() start and stop it. Starts reversed.
  *   - toggleReverse() flips the direction, also while running.
+ *   - flush(held, transfer) runs the intake and transfer opposite to normal while held is true.
  *   - closeGate() / openGate() move the intake gate to INTAKE_GATE_CLOSED / INTAKE_GATE_OPEN.
  *   - periodic() publishes the intake voltage to Panels.
  */
@@ -50,6 +51,15 @@ public class Intake implements Mechanism {
     public void setFlushing(boolean flushing) {
         this.flushing = flushing;
         applyPower();
+    }
+
+    /**
+     * Flushes the intake AND the transfer together while held is true (both run opposite to normal).
+     * Call every loop with the button state, e.g. robot.intake.flush(gamepad1.dpad_left, robot.transfer).
+     */
+    public void flush(boolean held, Transfer transfer) {
+        setFlushing(held);
+        transfer.setFlushing(held);
     }
 
     /** Flips the intake between reverse and forward. A plain method, not a Command. */

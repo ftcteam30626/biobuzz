@@ -6,6 +6,7 @@ import dev.nextftc.robot.opmode.NextOpMode;
 import dev.nextftc.robot.opmode.NextTeleop;
 import dev.nextftc.robot.triggers.CommandGamepad;
 
+import org.firstinspires.ftc.teamcode.Mechanisms.Limelight;
 import org.firstinspires.ftc.teamcode.teleOp.FearOfBot;
 
 /*
@@ -21,9 +22,7 @@ import org.firstinspires.ftc.teamcode.teleOp.FearOfBot;
  *   D-PAD DOWN     = shooter RPM -RPM_STEP
  *   Y              = flip intake motor direction (starts REVERSE)
  *   B              = flip transfer motor direction (starts FORWARD)
- *
- * CONTROLS (gamepad 2):
- *   A              = HOLD to flush: intake and transfer run opposite to normal
+ *   D-PAD LEFT     = HOLD to flush: intake and transfer run opposite to normal
  *
  * The shooter RPM change only lives in this OpMode (kept by Outtake until the next PLAY).
  * Outtake.TARGET_RPM is not changed.
@@ -43,7 +42,7 @@ public class ShooterRpmTestingTeleOp extends NextOpMode {
         super(robot);
         this.robot = robot;
 
-        robot.limelight.init(hardwareMap); // Starts the Limelight on pipeline 1.
+        robot.limelight.init(hardwareMap, Limelight.Alliance.RED); // Starts the Limelight on the RED pipeline (1).
         robot.intake.init(hardwareMap);    // Battery voltage for the intake readout.
 
         CommandGamepad driver = new CommandGamepad(gamepad1);
@@ -72,10 +71,8 @@ public class ShooterRpmTestingTeleOp extends NextOpMode {
         double turn = robot.limelight.turnPower(aligning, gamepad1.right_stick_x);
         robot.drivetrain.drive(forward, strafe, turn);
 
-        // ---- Flush (gamepad 2): hold A to run intake and transfer opposite to normal. ----
-        boolean flushHeld = gamepad2.a;
-        robot.intake.setFlushing(flushHeld);
-        robot.transfer.setFlushing(flushHeld);
+        // ---- Flush (gamepad 1): hold D-PAD LEFT to run intake and transfer opposite to normal. ----
+        robot.intake.flush(gamepad1.dpad_left, robot.transfer);
         robot.sendTelemetry(telemetry);
     }
 

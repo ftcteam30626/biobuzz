@@ -1,7 +1,11 @@
 package org.firstinspires.ftc.teamcode.teleOp;
 
+import com.qualcomm.robotcore.hardware.HardwareMap;
+
 import dev.nextftc.robot.opmode.NextOpMode;          // Base class for NextFTC OpModes.
 import dev.nextftc.robot.opmode.NextTeleop;          // Puts this OpMode in the Driver Station's TeleOp list.
+
+import org.firstinspires.ftc.teamcode.Mechanisms.Limelight;
 
 /*
  * MECHANISMS TELEOP (NextFTC)
@@ -11,6 +15,7 @@ import dev.nextftc.robot.opmode.NextTeleop;          // Puts this OpMode in the 
  *   X = shoot: sets the RPM from the hive distance (table), and opens the gate only once the shooter is at that RPM
  *   A = turn the intake and transfer on / off together
  *   LT = HOLD to align to the hive (right stick is ignored while aligning)
+ *   D-PAD LEFT = HOLD to flush: intake and transfer run opposite to normal
  *   X shot order: intake gate opens -> align wait (ALIGN_WAIT_MS) -> shooter gate opens -> GATE_OPEN_MS -> intake gate closes -> shooter gate closes.
  *
  * TELEMETRY: every mechanism publishes its own readouts from its periodic(),
@@ -38,7 +43,7 @@ public class RedMechanismsTeleOp extends NextOpMode {
         super(robot);       // Let NextFTC set up the robot first.
         this.robot = robot; // Save it so start() and end() can use it.
 
-        robot.limelight.init(hardwareMap); // Starts the Limelight on pipeline 1 for the LT align.
+        robot.limelight.init(hardwareMap, Limelight.Alliance.RED); // Starts the Limelight on the RED pipeline for the LT align.
         robot.intake.init(hardwareMap);    // Battery voltage for the intake readout.
     }
 
@@ -83,6 +88,9 @@ public class RedMechanismsTeleOp extends NextOpMode {
 
         // ---- Light: red when the intake current is above Light.AMP_THRESHOLD, otherwise off ----
         robot.light.update(robot.intake.currentAmps());
+
+        // ---- Flush: hold D-PAD LEFT to run intake and transfer opposite to normal ----
+        robot.intake.flush(gamepad1.dpad_left, robot.transfer);
 
         robot.sendTelemetry(telemetry);
     }
