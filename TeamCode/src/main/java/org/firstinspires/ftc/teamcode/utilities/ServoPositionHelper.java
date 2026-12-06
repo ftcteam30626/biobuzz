@@ -42,7 +42,7 @@ public class ServoPositionHelper extends LinearOpMode {
     @Override
     public void runOpMode() {
         telemetry.addData("Status", "Initializing Completed");
-        servo = hardwareMap.get(Servo.class, "GateServo");
+        servo = hardwareMap.get(Servo.class, "shooterGateServo");
 
         servoPosition = 0.5;
         servo.setPosition(servoPosition);

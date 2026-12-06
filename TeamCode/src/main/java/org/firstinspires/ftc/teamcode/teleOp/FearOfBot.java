@@ -5,6 +5,7 @@ import com.bylazar.telemetry.TelemetryManager;  // The object every mechanism ad
 import org.firstinspires.ftc.robotcore.external.Telemetry; // The Driver Station screen.
 
 import org.firstinspires.ftc.teamcode.Mechanisms.Drivetrain;
+import org.firstinspires.ftc.teamcode.Mechanisms.Light;
 import org.firstinspires.ftc.teamcode.Mechanisms.Limelight;
 import org.firstinspires.ftc.teamcode.Mechanisms.Intake;
 import org.firstinspires.ftc.teamcode.Mechanisms.Outtake;
@@ -39,6 +40,7 @@ public class FearOfBot implements NextRobot {
     public final Intake intake = new Intake();
     public final Transfer transfer = new Transfer();
     public final Limelight limelight = new Limelight();
+    public final Light light = new Light();
 
     // The one Panels manager for the whole robot. OpModes can add their own lines to it too.
     public final TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
@@ -47,7 +49,7 @@ public class FearOfBot implements NextRobot {
     @Override
     public Set<Mechanism> getMechanisms() {
         // Set.of(...) would be shorter, but it crashes on the Control Hub's older Android version.
-        return new HashSet<>(Arrays.asList(drivetrain, outtake, intake, transfer, limelight));
+        return new HashSet<>(Arrays.asList(drivetrain, outtake, intake, transfer, limelight, light));
     }
 
     /**
