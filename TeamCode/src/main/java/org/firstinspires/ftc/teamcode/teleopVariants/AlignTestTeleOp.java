@@ -23,7 +23,6 @@ import dev.nextftc.robot.triggers.CommandGamepad;
  *   Right stick   = turn (only when NOT aligning)
  *   Right trigger = HOLD to align: the robot turns until it is square to the AprilTag
  *   X             = shoot (gate opens, same as MechanismsTeleOp)
- *   A             = intake + transfer on / off
  *
  * HOW THE ALIGN WORKS:
  *   The Limelight reports the tag's yaw relative to the camera. 0 = facing the tag straight on.
@@ -51,8 +50,6 @@ public class AlignTestTeleOp extends NextOpMode {
     private final FearOfBot robot;
     private final Limelight3A limelight;
 
-    private boolean lastX;
-
     // Runs once when INIT is pressed.
     public AlignTestTeleOp(FearOfBot robot) {
         super(robot);
@@ -60,8 +57,8 @@ public class AlignTestTeleOp extends NextOpMode {
 
         robot.intake.init(hardwareMap);   // Battery voltage for the intake readout.
 
-        // Intake toggle, same as MechanismsTeleOp.
         CommandGamepad driver = new CommandGamepad(gamepad1);
+        driver.x().onTrue(robot.outtake.shoot());
 
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.setPollRateHz(100);
@@ -73,19 +70,14 @@ public class AlignTestTeleOp extends NextOpMode {
     @Override
     public void start() {
         robot.drivetrain.init(hardwareMap);
-        robot.outtake.begin();              // Gate to rest, shooter to Outtake.TARGET_RPM.
+        robot.outtake.spinUp().schedule();  // Gate to rest, shooter to Outtake.TARGET_RPM.
         robot.intake.turnOn().schedule();   // Intake runs from the start, same as MechanismsTeleOp.
-        robot.transfer.setOn(true);
+        robot.transfer.turnOn().schedule();
     }
 
     // Runs every loop while PLAY is active.
     @Override
     public void periodic() {
-        // ---- Shoot (each press counts once) ----
-        boolean xPressed = gamepad1.x && !lastX;
-        lastX = gamepad1.x;
-        if (xPressed) robot.outtake.shoot().schedule();
-
         // ---- Yaw of the tags, and the hive center (NaN if no hive tag is seen) ----
         LLResult result = limelight.getLatestResult();
         double tagYaw = Double.NaN;

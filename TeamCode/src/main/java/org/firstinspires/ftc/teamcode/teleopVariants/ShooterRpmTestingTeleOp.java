@@ -16,12 +16,10 @@ import org.firstinspires.ftc.teamcode.teleOp.FearOfBot;
  *   Left stick     = drive / strafe
  *   Right stick    = turn (only when NOT aligning)
  *   LEFT TRIGGER   = HOLD to align to the hive (uses the Limelight mechanism)
- *   RIGHT TRIGGER  = shoot (press once; gate opens for GATE_OPEN_MS)
- *   A              = intake + transfer on / off
+ *   X              = shoot (gate opens for GATE_OPEN_MS)
  *   D-PAD UP       = shooter RPM +RPM_STEP
  *   D-PAD DOWN     = shooter RPM -RPM_STEP
  *   Y              = flip intake motor direction (starts REVERSE)
- *   B              = flip transfer motor direction (starts FORWARD)
  *   D-PAD LEFT     = HOLD to flush: intake and transfer run opposite to normal
  *
  * The shooter RPM change only lives in this OpMode (kept by Outtake until the next PLAY).
@@ -43,42 +41,38 @@ public class ShooterRpmTestingTeleOp extends NextOpMode {
         this.robot = robot;
 
         robot.limelight.init(hardwareMap, Limelight.Alliance.RED); // Starts the Limelight on the RED pipeline (1).
-        robot.intake.init(hardwareMap);    // Battery voltage for the intake readout.
+        robot.intake.init(hardwareMap);              // Battery voltage for the intake readout.
+        robot.drivetrain.setDriverGamepad(gamepad1); // The sticks drive whenever no other command is using the drivetrain.
 
         CommandGamepad driver = new CommandGamepad(gamepad1);
         driver.x().onTrue(robot.outtake.shoot());
         driver.dpadUp().onTrue(Commands.instant(() -> robot.outtake.changeTargetRpm(RPM_STEP)));
         driver.dpadDown().onTrue(Commands.instant(() -> robot.outtake.changeTargetRpm(-RPM_STEP)));
-        driver.y().onTrue(Commands.instant(() -> robot.intake.toggleReverse()));
+        driver.y().onTrue(robot.intake.flipDirection());
+        driver.leftTrigger().isOver(TRIGGER_THRESHOLD).whileTrue(robot.drivetrain.alignDrive(gamepad1, robot.limelight));
+        driver.dpadLeft().whileTrue(robot.intake.flush());
+        driver.dpadLeft().whileTrue(robot.transfer.flush());
     }
 
     // Runs once when PLAY is pressed.
     @Override
     public void start() {
         robot.drivetrain.init(hardwareMap);
-        robot.outtake.begin();             // Gate to rest, shooter to Outtake.TARGET_RPM.
+        robot.outtake.spinUp().schedule(); // Gate to rest, shooter to Outtake.TARGET_RPM.
         robot.intake.turnOn().schedule();
-        robot.transfer.setOn(true);
+        robot.transfer.turnOn().schedule();
     }
 
-    // Runs every loop while PLAY is active.
+    // Runs every loop while PLAY is active. Commands do the work, so this only sends telemetry.
     @Override
     public void periodic() {
-        // ---- Drive. Hold LT to align; the right stick is ignored while aligning. ----
-        double forward = -gamepad1.left_stick_y;
-        double strafe = gamepad1.left_stick_x;
-        boolean aligning = gamepad1.left_trigger > TRIGGER_THRESHOLD;
-        double turn = robot.limelight.turnPower(aligning, gamepad1.right_stick_x);
-        robot.drivetrain.drive(forward, strafe, turn);
-
-        // ---- Flush (gamepad 1): hold D-PAD LEFT to run intake and transfer opposite to normal. ----
-        robot.intake.flush(gamepad1.dpad_left, robot.transfer);
         robot.sendTelemetry(telemetry);
     }
 
     // Runs once when STOP is pressed.
     @Override
     public void end() {
+        robot.drivetrain.setDriverGamepad(null);
         robot.drivetrain.stopNow();
         robot.outtake.stopNow();
         robot.intake.stopNow();

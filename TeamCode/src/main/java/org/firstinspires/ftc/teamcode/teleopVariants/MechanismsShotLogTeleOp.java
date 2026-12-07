@@ -129,9 +129,9 @@ public class MechanismsShotLogTeleOp extends NextOpMode {
     @Override
     public void start() {
         robot.drivetrain.init(hardwareMap);
-        robot.outtake.begin();             // Gate to rest, shooter to Outtake.TARGET_RPM.
+        robot.outtake.spinUp().schedule(); // Gate to rest, shooter to Outtake.TARGET_RPM.
         robot.intake.turnOn().schedule();
-        robot.transfer.setOn(true);
+        robot.transfer.turnOn().schedule();
         openLogFile();
     }
 

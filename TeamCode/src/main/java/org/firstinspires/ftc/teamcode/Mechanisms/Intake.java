@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.Mechanisms;
 import com.bylazar.telemetry.PanelsTelemetry;    // The one Panels manager shared by the whole robot.
 import com.bylazar.telemetry.TelemetryManager;   // The Panels object this mechanism adds its readout to.
 import com.pedropathing.ivy.Command;              // A small action the robot can run (e.g. "turn on").
+import com.pedropathing.ivy.commands.Commands;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.VoltageSensor; // Reads the battery voltage.
 
@@ -19,11 +20,13 @@ import dev.nextftc.units.Units;                   // Unit names (amps) for the c
  *   intakeGateServo = servo that opens/closes the intake gate
  *
  * HOW IT WORKS:
- *   - turnOn() / stopNow() start and stop it. Starts reversed.
- *   - toggleReverse() flips the direction, also while running.
- *   - flush(held, transfer) runs the intake and transfer opposite to normal while held is true.
- *   - closeGate() / openGate() move the intake gate to INTAKE_GATE_CLOSED / INTAKE_GATE_OPEN.
- *   - periodic() publishes the intake voltage to Panels.
+ *   - turnOn() starts it. Starts reversed.
+ *   - flipDirection() flips the direction, also while running.
+ *   - flush() runs it opposite to normal and opens the intake gate while the command runs
+ *     (bind with whileTrue). When it ends the gate closes again.
+ *   - gateOpen() / gateClose() move the intake gate to INTAKE_GATE_OPEN / INTAKE_GATE_CLOSED.
+ *   - stopNow() stops it. Use it in an OpMode's end(), because commands don't run after STOP.
+ *   - periodic() reads the motor current once per loop (the light uses that same number) and publishes the amps and voltage to Panels.
  */
 public class Intake implements Mechanism {
 
@@ -38,6 +41,11 @@ public class Intake implements Mechanism {
     private final TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
     private VoltageSensor batteryVoltage; // Set by init(); null until then.
 
+    // Stands in for the gate servo when a command claims it, so gate commands and motor commands
+    // (which claim `this`) can run at the same time.
+    private final Object gateLock = new Object();
+
+    private double currentAmps = 0.0;    // Latest motor current, set in periodic().
     private boolean on = false;
     private boolean reversed = true;     // Starts reversed.
     private boolean flushing = false;    // True while flushing: runs opposite to normal, even if not on.
@@ -47,43 +55,20 @@ public class Intake implements Mechanism {
         batteryVoltage = hardwareMap.voltageSensor.iterator().next();
     }
 
-    /** Hold true to flush (run opposite to normal). Set false to go back to normal. A plain method, not a Command. */
-    public void setFlushing(boolean flushing) {
-        this.flushing = flushing;
-        applyPower();
-    }
-
-    /**
-     * Flushes the intake AND the transfer together while held is true (both run opposite to normal).
-     * Call every loop with the button state, e.g. robot.intake.flush(gamepad1.dpad_left, robot.transfer).
-     */
-    public void flush(boolean held, Transfer transfer) {
-        setFlushing(held);
-        transfer.setFlushing(held);
-    }
-
-    /** Flips the intake between reverse and forward. A plain method, not a Command. */
-    public void toggleReverse() {
-        reversed = !reversed;
-        applyPower();
-    }
-
     /** True if the intake is set to reverse. */
     public boolean isReversed() { return reversed; }
 
-    /** Current the intake motor is drawing, in amps. */
+    /**
+     * Current the intake motor is drawing, in amps (can be negative). It is read once per loop in
+     * periodic(), so the light and the telemetry always see the very same number.
+     */
     public double currentAmps() {
-        return intakeMotor.getCurrent().into(Units.Amperes);
+        return currentAmps;
     }
 
-    /** Moves the intake gate to INTAKE_GATE_CLOSED. A plain method, not a Command. */
-    public void closeGate() {
-        intakeGateServo.setPosition(INTAKE_GATE_CLOSED);
-    }
-
-    /** Moves the intake gate to INTAKE_GATE_OPEN. A plain method, not a Command. */
-    public void openGate() {
-        intakeGateServo.setPosition(INTAKE_GATE_OPEN);
+    private void setFlushing(boolean flushing) {
+        this.flushing = flushing;
+        applyPower();
     }
 
     /** Starts the intake at full speed in its current direction. */
@@ -93,6 +78,41 @@ public class Intake implements Mechanism {
             on = true;
             applyPower();
         });
+    }
+
+    /**
+     * Runs the intake opposite to normal and opens the intake gate for as long as this command
+     * runs, then goes back to what it was doing and closes the gate. Bind it with whileTrue().
+     * It requires nothing, so it never cancels turnOn().
+     */
+    public Command flush() {
+        return Commands.infinite(() -> {})
+                .setStart(() -> {
+                    setFlushing(true);
+                    intakeGateServo.setPosition(INTAKE_GATE_OPEN); // Open the gate so balls can leave.
+                })
+                .setEnd(condition -> {
+                    setFlushing(false);
+                    intakeGateServo.setPosition(INTAKE_GATE_CLOSED);
+                });
+    }
+
+    /** Flips the intake between reverse and forward. Works while it is running. */
+    public Command flipDirection() {
+        return Commands.instant(() -> {
+            reversed = !reversed;
+            applyPower();
+        });
+    }
+
+    /** Moves the intake gate to INTAKE_GATE_OPEN. Gate commands don't interrupt the motor commands. */
+    public Command gateOpen() {
+        return Commands.instant(() -> intakeGateServo.setPosition(INTAKE_GATE_OPEN)).requiring(gateLock);
+    }
+
+    /** Moves the intake gate to INTAKE_GATE_CLOSED. */
+    public Command gateClose() {
+        return Commands.instant(() -> intakeGateServo.setPosition(INTAKE_GATE_CLOSED)).requiring(gateLock);
     }
 
     /** Stops the intake right now. Use this in an OpMode's end(), because commands don't run after STOP. */
@@ -116,7 +136,7 @@ public class Intake implements Mechanism {
     // Runs every loop automatically (FearOfBot lists this mechanism).
     @Override
     public void periodic() {
-        if (batteryVoltage == null) return;
-        panels.addData("Intake voltage", intakeMotor.getThrottle() * batteryVoltage.getVoltage());
+        currentAmps = intakeMotor.getCurrent().into(Units.Amperes); // The one reading the light also uses.
+        panels.addData("Intake amps", currentAmps);
     }
 }

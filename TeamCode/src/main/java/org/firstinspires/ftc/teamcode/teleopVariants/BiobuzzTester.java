@@ -33,6 +33,8 @@ public class BiobuzzTester extends NextOpMode {
 
         robot.intake.init(hardwareMap);   // Battery voltage for the intake readout.
 
+        robot.drivetrain.setDriverGamepad(gamepad1); // The sticks drive whenever no other command is using the drivetrain.
+
         CommandGamepad driver = new CommandGamepad(gamepad1);
 
         driver.x().onTrue(robot.outtake.shoot());
@@ -43,10 +45,9 @@ public class BiobuzzTester extends NextOpMode {
     @Override
     public void start() {
         robot.drivetrain.init(hardwareMap);
-        robot.drivetrain.teleopDrive(gamepad1).schedule();
-        robot.outtake.begin();
+        robot.outtake.spinUp().schedule();
         robot.intake.turnOn().schedule();
-        robot.transfer.setOn(true);
+        robot.transfer.turnOn().schedule();
     }
 
     // Runs every loop: sends every mechanism's readouts to Panels and the Driver Station.
@@ -57,6 +58,7 @@ public class BiobuzzTester extends NextOpMode {
 
     @Override
     public void end() {
+        robot.drivetrain.setDriverGamepad(null);
         robot.drivetrain.stopNow();
         robot.outtake.stopNow();
         robot.intake.stopNow();

@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.Mechanisms;
 
-import com.bylazar.telemetry.PanelsTelemetry;      // The one Panels manager shared by the whole robot.
+import com.bylazar.configurables.annotations.Configurable; // Lets us edit the settings below live in Panels.
+import com.bylazar.telemetry.PanelsTelemetry;     // The one Panels manager shared by the whole robot.
 import com.bylazar.telemetry.TelemetryManager;      // The Panels object this mechanism adds its readouts to.
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
@@ -30,6 +31,7 @@ import dev.nextftc.robot.Mechanism;
  *
  * If it turns the wrong way, set TURN_SIGN to -1.0.
  */
+@Configurable
 public class Limelight implements Mechanism {
 
     // ---- Settings ----
@@ -43,6 +45,15 @@ public class Limelight implements Mechanism {
     public static double MIN_TURN_POWER = 0.08;       // Overcomes carpet friction near center.
     public static double MAX_TURN_POWER = 0.6;        // Cap on turn speed.
     public static double ALIGN_DEADBAND_DEG = 1.0;    // Within this many degrees = aligned.
+    // Extra degrees to point to the RIGHT of the hive center. Positive = aim further right,
+    // for when shots land left. Negative = aim further left. 0 = aim straight at the center.
+    // LEFT_SIDE is used when the robot sees the hive from the left (tag yaw negative, like -25 to -55),
+    // RIGHT_SIDE when the tag yaw is positive. Each only applies at a steep angle (see below), so
+    // the near-square spots on the right are not changed.
+    public static double LEFT_SIDE_AIM_ADJUSTMENT_DEGREES = 5.0;
+    public static double RIGHT_SIDE_AIM_ADJUSTMENT_DEGREES = 0.0;
+    public static double ADJUSTMENT_STARTS_AT_ANGLE_DEGREES = 15.0;   // Below this viewing angle there is no adjustment.
+    public static double ADJUSTMENT_FULL_AT_ANGLE_DEGREES = 30.0;     // At or above this viewing angle the full adjustment is used.
 
     /** Which hive we are aiming at. Each alliance has its own Limelight pipeline and tag offsets. */
     public enum Alliance {
@@ -69,7 +80,10 @@ public class Limelight implements Mechanism {
     private double tagYawDeg = Double.NaN;
     private double centerBearingDeg = Double.NaN;   // + = hive center is to the right.
     private double hiveDistanceIn = Double.NaN;     // Camera to hive center, inches.
-    private String mode = "DRIVING";
+
+    // ---- Debug readings (shown on Panels) ----
+    private String usedTagIds = "none";             // Hive tags used for the center estimate.
+    private int usedTagCount = 0;
 
     /**
      * Same as init(hardwareMap, DEFAULT_ALLIANCE). Use this in test/tuning OpModes that
@@ -102,31 +116,38 @@ public class Limelight implements Mechanism {
      * Otherwise it returns driverTurn unchanged.
      */
     public double turnPower(boolean aligning, double driverTurn) {
-        if (!aligning) {
-            mode = "DRIVING";
-            return driverTurn;
-        }
-        boolean useCenter = ALIGN_TO_HIVE_CENTER && !Double.isNaN(centerBearingDeg);
-        double error = useCenter ? centerBearingDeg : (tagYawDeg - TARGET_YAW_DEG);
-        if (Double.isNaN(error)) {
-            mode = "ALIGNING - NO TAG";
-            return 0.0;
-        }
-        if (Math.abs(error) <= ALIGN_DEADBAND_DEG) {
-            mode = "ALIGNED";
-            return 0.0;
-        }
-        mode = "ALIGNING";
+        if (!aligning) return driverTurn;
+        double error = alignErrorDeg();
+        if (Double.isNaN(error)) return 0.0;                            // No tag: don't spin blind.
+        if (Math.abs(error) <= ALIGN_DEADBAND_DEG) return 0.0;          // Aligned.
         return computeTurnPower(TURN_SIGN * error);
     }
 
-    public String mode() { return mode; }
-    public double tagYawDeg() { return tagYawDeg; }
+    /** True when a tag is seen and the robot is within ALIGN_DEADBAND_DEG of straight at the hive. */
+    public boolean isAligned() {
+        double error = alignErrorDeg();
+        return !Double.isNaN(error) && Math.abs(error) <= ALIGN_DEADBAND_DEG;
+    }
+
+    // Degrees still to turn: the hive center bearing, or the tag yaw if the center isn't known. NaN with no tag.
+    private double alignErrorDeg() {
+        boolean useCenter = ALIGN_TO_HIVE_CENTER && !Double.isNaN(centerBearingDeg);
+        return useCenter ? (centerBearingDeg + aimAdjustmentDegrees()) : (tagYawDeg - TARGET_YAW_DEG);
+    }
+
+    // Degrees to aim to the right of the hive center. Grows from 0 at ADJUSTMENT_STARTS_AT_ANGLE_DEGREES
+    // to the full adjustment at ADJUSTMENT_FULL_AT_ANGLE_DEGREES, so near-square spots are unchanged
+    // and there is no sudden jump.
+    private double aimAdjustmentDegrees() {
+        if (Double.isNaN(tagYawDeg)) return 0.0;
+        double adjustment = tagYawDeg < 0 ? LEFT_SIDE_AIM_ADJUSTMENT_DEGREES : RIGHT_SIDE_AIM_ADJUSTMENT_DEGREES;
+        double span = Math.max(1e-6, ADJUSTMENT_FULL_AT_ANGLE_DEGREES - ADJUSTMENT_STARTS_AT_ANGLE_DEGREES);
+        double ramp = Range.clip((Math.abs(tagYawDeg) - ADJUSTMENT_STARTS_AT_ANGLE_DEGREES) / span, 0.0, 1.0);
+        return adjustment * ramp;
+    }
+
     public double centerBearingDeg() { return centerBearingDeg; }
     public double hiveDistanceCm() { return hiveDistanceIn * 2.54; }   // NaN if no hive tag.
-    public boolean resultValid() { return result != null && result.isValid(); }
-    public int pipelineIndex() { return result == null ? -1 : (int) result.getPipelineIndex(); }
-
     // Runs every loop automatically (FearOfBot lists this mechanism).
     @Override
     public void periodic() {
@@ -146,6 +167,8 @@ public class Limelight implements Mechanism {
         tagYawDeg = Double.NaN;
         centerBearingDeg = Double.NaN;
         hiveDistanceIn = Double.NaN;
+        usedTagIds = "none";
+        usedTagCount = 0;
 
         if (result != null && result.isValid()) {
             tagYawDeg = averageTagYawDeg(result);
@@ -155,8 +178,7 @@ public class Limelight implements Mechanism {
                 hiveDistanceIn = Math.sqrt(
                         hiveCenter[0] * hiveCenter[0]
                                 + hiveCenter[1] * hiveCenter[1]
-                                + hiveCenter[2] * hiveCenter[2]);
-            }
+                                + hiveCenter[2] * hiveCenter[2]);            }
         }
     }
 
@@ -165,7 +187,17 @@ public class Limelight implements Mechanism {
         if (limelight == null) return; // init() has not run in this OpMode.
         double distanceCm = hiveDistanceCm();
         panels.addData("Distance from tag", Double.isNaN(distanceCm) ? "--" : String.valueOf(Math.round(distanceCm)));
+
+        // Debug: log these when the robot stops short of center, then compare left vs right side.
+        panels.addData("LL hive tags used", usedTagCount + " " + usedTagIds);
+        panels.addData("LL tag yaw (deg)", fmt(tagYawDeg));
+        panels.addData("LL center bearing (deg)", fmt(centerBearingDeg));
     }
+
+    private static String fmt(double v) {
+        return Double.isNaN(v) ? "--" : String.format(java.util.Locale.US, "%.2f", v);
+    }
+
 
     /** Turn power toward the error, with a small push so the robot doesn't stall short of center. */
     private static double computeTurnPower(double errorDeg) {
@@ -214,6 +246,7 @@ public class Limelight implements Mechanism {
         if (result.getFiducialResults() == null) return null;
         double sumX = 0.0, sumY = 0.0, sumZ = 0.0;
         int count = 0;
+        StringBuilder used = new StringBuilder();
         for (LLResultTypes.FiducialResult tag : result.getFiducialResults()) {
             double offset = hiveTagOffsetIn(tag.getFiducialId());
             if (Double.isNaN(offset)) continue;
@@ -231,8 +264,12 @@ public class Limelight implements Mechanism {
             sumY += p.y;
             sumZ += p.z - FACE_SIGN * offset * dirZ;
             count++;
+            if (used.length() > 0) used.append(',');
+            used.append(tag.getFiducialId());
         }
         if (count == 0) return null;
+        usedTagCount = count;
+        usedTagIds = used.toString();
         return new double[]{sumX / count, sumY / count, sumZ / count};
     }
 
