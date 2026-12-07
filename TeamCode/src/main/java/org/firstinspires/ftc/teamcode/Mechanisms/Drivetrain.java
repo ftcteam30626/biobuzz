@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.Mechanisms;
 
+import com.bylazar.telemetry.PanelsTelemetry;    // The one Panels manager shared by the whole robot.
+import com.bylazar.telemetry.TelemetryManager;   // Where the drive command is published.
 import com.pedropathing.ivy.Command;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -9,6 +11,9 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import dev.nextftc.robot.Mechanism;
 
 public class Drivetrain implements Mechanism {
+
+    private final TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
+    private double lastForward, lastStrafe, lastTurn; // The most recent drive command, for telemetry.
 
     private DcMotor leftFront;
     private DcMotor leftBack;
@@ -80,6 +85,9 @@ public class Drivetrain implements Mechanism {
     }
 
     public void drive(double forward, double strafe, double turn) {
+        lastForward = forward;  // Remembered only so periodic() can show them on Panels.
+        lastStrafe = strafe;
+        lastTurn = turn;
         if (leftFront == null) return; // init() has not run yet.
 
         double denominator = Math.max(
@@ -102,8 +110,11 @@ public class Drivetrain implements Mechanism {
         drive(0, 0, 0);
     }
 
-    // Runs every loop automatically (FearOfBot lists this mechanism).
+    // Runs every loop automatically (FearOfBot lists this mechanism). Publishes what was last commanded.
     @Override
     public void periodic() {
+        panels.addData("Drive forward", lastForward);
+        panels.addData("Drive strafe", lastStrafe);
+        panels.addData("Drive turn", lastTurn);
     }
 }

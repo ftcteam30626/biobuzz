@@ -130,7 +130,8 @@ public class Limelight implements Mechanism {
     }
 
     // Degrees still to turn: the hive center bearing, or the tag yaw if the center isn't known. NaN with no tag.
-    private double alignErrorDeg() {
+    // Public so the MatchLogger can record how far off the aim was when the gate opened.
+    public double alignErrorDeg() {
         boolean useCenter = ALIGN_TO_HIVE_CENTER && !Double.isNaN(centerBearingDeg);
         return useCenter ? (centerBearingDeg + aimAdjustmentDegrees()) : (tagYawDeg - TARGET_YAW_DEG);
     }
@@ -192,6 +193,7 @@ public class Limelight implements Mechanism {
         panels.addData("LL hive tags used", usedTagCount + " " + usedTagIds);
         panels.addData("LL tag yaw (deg)", fmt(tagYawDeg));
         panels.addData("LL center bearing (deg)", fmt(centerBearingDeg));
+        panels.addData("LL aim error (deg)", fmt(alignErrorDeg())); // What the aligner is working to zero.
     }
 
     private static String fmt(double v) {

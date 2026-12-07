@@ -33,11 +33,14 @@ import dev.nextftc.robot.triggers.CommandGamepad;    // Gamepad whose buttons ca
 public abstract class MechanismsTeleOp extends NextOpMode {
 
     private final FearOfBot robot; // The robot, so we can reach robot.outtake and robot.intake.
+    private final Limelight.Alliance alliance; // Goes into the match log file names.
 
     // Runs once when INIT is pressed. This is where buttons get hooked up to commands.
     protected MechanismsTeleOp(FearOfBot robot, Limelight.Alliance alliance) {
         super(robot);       // Let NextFTC set up the robot first.
         this.robot = robot; // Save it so start() and end() can use it.
+        this.alliance = alliance;
+        robot.logger.init(hardwareMap); // Finds the Pinpoint for the match log.
 
         robot.limelight.init(hardwareMap, alliance); // Starts the Limelight on this alliance's pipeline for the LT align.
         robot.intake.init(hardwareMap);              // Battery voltage for the intake readout.
@@ -56,6 +59,7 @@ public abstract class MechanismsTeleOp extends NextOpMode {
     @Override
     public void start() {
         robot.drivetrain.init(hardwareMap); // Find the drive motors (hardware map is ready now).
+        robot.logger.begin(alliance.name(), gamepad1); // Start the match log (robot's back-left corner on field (0, 0); see MatchLogger).
         robot.outtake.spinUp().schedule();  // Gate to GATE_START, shooter to TARGET_RPM.
         robot.intake.turnOn().schedule();
         robot.intake.gateClose().schedule(); // Intake gate starts closed.
@@ -76,6 +80,7 @@ public abstract class MechanismsTeleOp extends NextOpMode {
     // so we turn everything off to start fresh next time.
     @Override
     public void end() {
+        robot.logger.close(); // Finish the match log files.
         robot.drivetrain.setDriverGamepad(null); // Don't let the next OpMode drive from this gamepad.
         robot.drivetrain.stopNow();
         robot.outtake.stopNow();

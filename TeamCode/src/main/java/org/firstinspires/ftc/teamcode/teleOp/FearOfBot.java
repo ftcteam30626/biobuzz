@@ -11,6 +11,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry; // The Driver Station
 import org.firstinspires.ftc.teamcode.Mechanisms.Drivetrain;
 import org.firstinspires.ftc.teamcode.Mechanisms.Light;
 import org.firstinspires.ftc.teamcode.Mechanisms.Limelight;
+import org.firstinspires.ftc.teamcode.Mechanisms.MatchLogger;
 import org.firstinspires.ftc.teamcode.Mechanisms.Intake;
 import org.firstinspires.ftc.teamcode.Mechanisms.Outtake;
 import org.firstinspires.ftc.teamcode.Mechanisms.Transfer;
@@ -45,6 +46,7 @@ public class FearOfBot implements NextRobot {
     public final Transfer transfer = new Transfer();
     public final Limelight limelight = new Limelight();
     public final Light light = new Light();
+    public final MatchLogger logger = new MatchLogger(outtake, intake, limelight); // Writes the match CSV files (see MatchLogger).
 
     // The one Panels manager for the whole robot. OpModes can add their own lines to it too.
     public final TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
@@ -53,7 +55,7 @@ public class FearOfBot implements NextRobot {
     @Override
     public Set<Mechanism> getMechanisms() {
         // Set.of(...) would be shorter, but it crashes on the Control Hub's older Android version.
-        return new HashSet<>(Arrays.asList(drivetrain, outtake, intake, transfer, limelight, light));
+        return new HashSet<>(Arrays.asList(drivetrain, outtake, intake, transfer, limelight, light, logger));
     }
 
     // The shot that is running (or the last one). Used to ignore X while a shot is still going.
@@ -81,6 +83,7 @@ public class FearOfBot implements NextRobot {
             double distanceCm = limelight.hiveDistanceCm();
             if (activeShot.isScheduled()) return; // A shot is already going, so ignore this press.
             if (Double.isNaN(distanceCm)) { // No hive tag in view right now.
+                logger.onNoTagPress();
                 // First press: tell the driver with a red blink. Pressing X again during the blink stops it.
                 if (light.isNoTagBlinking()) light.stopNoTagBlink().schedule();
                 else light.blinkNoTag().schedule();
@@ -96,6 +99,9 @@ public class FearOfBot implements NextRobot {
             //   Commands.waitUntil(test)    = wait until test is true.
             //   Commands.waitMs(ms)         = wait that many milliseconds.
             activeShot = Groups.sequential(
+
+                    // 0. Log that a shot started (MatchLogger). Only records; changes nothing on the robot.
+                    Commands.instant(() -> logger.onShotStart(distanceCm)),
 
                     // 1. Set the shooter speed for this distance. It is its own step so the new
                     //    target is set before step 2 checks whether the shooter is at speed.
@@ -117,6 +123,8 @@ public class FearOfBot implements NextRobot {
                             Commands.waitMs(Outtake.ALIGN_WAIT_MS)),                  // safety timer
 
                     // 3. Fire: open the shooter gate and hold it open for a moment.
+                    //    (The logger notes whether the shot was aligned and at speed, or went on after the safety timer.)
+                    Commands.instant(() -> logger.onGateOpen(limelight.isAligned(), outtake.atTargetRpm())),
                     outtake.gateOpen(),
                     Commands.waitMs(Outtake.GATE_OPEN_MS),
 
@@ -124,6 +132,7 @@ public class FearOfBot implements NextRobot {
                     //    then turn the light off (the shot is over).
                     intake.gateClose(),
                     outtake.gateClose(),
+                    Commands.instant(logger::onGateClose), // Writes this shot's row to the log.
                     light.clear());
             activeShot.schedule(); // Start it. From here the scheduler runs it by itself.
         });

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Match review</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{margin:0;padding:20px;font-family:system-ui,Segoe UI,sans-serif;color:#1a1a1a;background:#fff;}
+h1{font-size:20px;font-weight:500;margin:0 0 2px;}
+.sub{font-size:13px;color:#666;margin:0 0 14px;}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px;}
+.card{background:#f3f3f3;border-radius:8px;padding:10px 12px;}
+.card .l{font-size:12px;color:#666;}.card .v{font-size:22px;font-weight:500;}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#555;align-items:center;margin-bottom:10px;}
+.legend span{display:flex;align-items:center;gap:5px;}
+.dot{width:14px;height:14px;border-radius:50%;display:inline-block;}
+#readout{font-size:13px;padding:8px 12px;border-radius:8px;background:#eef4fb;color:#0c447c;margin-bottom:14px;min-height:20px;display:flex;justify-content:space-between;gap:10px;align-items:center;}
+#readout button{font-size:12px;padding:3px 10px;border:1px solid #9bb8d9;background:#fff;border-radius:6px;cursor:pointer;}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:22px;margin-bottom:22px;}
+.panel h2{font-size:14px;font-weight:500;margin:0 0 6px;}
+.box{position:relative;height:330px;}
+svg text{font-family:system-ui,sans-serif;}
+table{width:100%;font-size:13px;border-collapse:collapse;}
+th{font-weight:400;color:#666;text-align:left;padding:4px 0;}
+td{padding:6px 0;border-top:1px solid #e5e5e5;}
+.flag{color:#a32d2d;font-weight:500;}
+</style></head>
+<body>
+<h1>Match review</h1>
+<p class="sub" id="sub"></p>
+<div class="cards" id="cards"></div>
+<div class="legend"><span>Balls scored:</span>
+<span><i class="dot" style="background:#9e9e9e"></i>0 / not entered</span>
+<span><i class="dot" style="background:#ff8c1a"></i>1</span>
+<span><i class="dot" style="background:#17becf"></i>2</span>
+<span><i class="dot" style="background:#f2c200"></i>3</span>
+<span><i class="dot" style="background:#2ca02c"></i>4</span></div>
+<div id="readout"><span id="rtext">Hover a shot to see its details.</span><button id="clear">Show full match</button></div>
+
+<div class="panel" id="fieldPanel" style="display:none"><h2>Driver path and shot locations</h2><div id="field"></div></div>
+<div class="panel" style="margin-bottom:4px;"><h2>Balls scored per shot: click the dashed slot for the score (the slot you click is the score, 1 to 4; click the top filled slot again to lower it, down to 0). Saved automatically in this browser. <button id="dl" style="margin-left:8px;">Download scores CSV</button></h2><div class="box" style="height:200px;"><canvas id="cb2"></canvas></div></div>
+<div class="panel" style="margin-bottom:4px;"><h2>Shooter RPM over the match (bands = gate open, colored by balls scored)</h2><div class="box"><canvas id="cr"></canvas></div></div>
+<div class="panel" style="margin-bottom:4px;"><h2>Cycle time per shot (seconds since the previous shot). * = first shot: seconds since PLAY, not in the average</h2><div class="box" style="height:230px;"><canvas id="cc"></canvas></div></div>
+<div class="panel" style="margin-bottom:4px;"><h2>RPM sag per shot (target minus lowest RPM while the gate was open)</h2><div class="box" style="height:230px;"><canvas id="cs"></canvas></div></div>
+<div class="panel" style="margin-bottom:22px;"><h2>Hive distance per shot (number in the dot = cm). Shaded rows = distance table, labeled with target RPM</h2><div class="box" style="height:260px;"><canvas id="cdist"></canvas></div></div>
+<div class="grid">
+<div class="panel"><h2>Table check by distance row</h2><div id="tcheck"></div>
+<p style="font-size:12px;color:#666;margin-top:8px;">Misses with a small sag point at the target RPM. Misses with a large sag point at the shooter.</p></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+var DATA=__DATA__;
+var FIELD_IMG="__IMG__";
+// Bar color = balls scored: 0 (or not entered) gray, 1 orange, 2 cyan, 3 yellow, 4 green.
+var FILL=['#9e9e9e','#ff8c1a','#17becf','#f2c200','#2ca02c'],RING=['#616161','#b35f00','#0e8794','#9c7d00','#1b6b1b'];
+var TXT=['#fff','#fff','#fff','#fff','#fff'];
+function ci(s){return s.sc==null?0:Math.min(4,s.sc);}
+function colorsOf(arr){return arr.map(function(s){return FILL[ci(s)];});}
+function ringsOf(arr){return arr.map(function(s){return RING[ci(s)];});}
+var MOVING=3; // Robot speed (in/s) above which a shot counts as taken while moving.
+var rows=DATA.rows,S=DATA.shots,RP=DATA.rpm,TG=DATA.target,tEnd=DATA.tEnd,N=S.length;
+// Balls scored typed into the page are kept in this browser and override the CSV values.
+var SAVEKEY='balls:'+(DATA.title||'')+':'+N;
+try{var saved=JSON.parse(localStorage.getItem(SAVEKEY)||'{}');S.forEach(function(s){if(saved[s.n]!==undefined)s.sc=saved[s.n];});}catch(e){}
+function saveScores(){try{var o={};S.forEach(function(s){if(s.sc!=null)o[s.n]=s.sc;});localStorage.setItem(SAVEKEY,JSON.stringify(o));}catch(e){}}
+(function(){var m=/^([A-Za-z]+)_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/.exec(DATA.title||''),el=document.getElementById('sub');
+var when=DATA.title,al='';
+if(m){var d=new Date(+m[2],+m[3]-1,+m[4],+m[5],+m[6],+m[7]);al=m[1].toUpperCase()+' alliance  |  ';
+when=d.toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'})+' at '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'});}
+el.innerHTML='<div style="font-size:20px;font-weight:700;color:#222;margin:2px 0 6px;">'+al+when+'</div>Hover a shot anywhere to see it in every chart. Click to pin it and zoom the RPM chart to that shot.';})();
+
+var scored=S.filter(function(s){return s.sc!=null;}),cys=S.filter(function(s){return s.cy!=null&&!s.cyStart;});
+function avg(a,f){return a.length?a.reduce(function(m,s){return m+f(s);},0)/a.length:0;}
+function renderCards(){var scored=S.filter(function(s){return s.sc!=null;});
+document.getElementById('cards').innerHTML=
+[['Shots',N],['Avg cycle time',cys.length?avg(cys,function(s){return s.cy;}).toFixed(1)+' s':'--'],['Avg balls scored',scored.length?avg(scored,function(s){return s.sc;}).toFixed(1)+' / 4':'--'],['Not entered',N-scored.length],['Shoot pressed, not near hive',S.reduce(function(m,s){return m+s.noTag;},0)]].concat(DATA.perf?[['Logger cost (avg / max)',DATA.perf.logUsAvg+' / '+DATA.perf.logUsMax+' us'],['Loop time (avg / max)',DATA.perf.loopMsAvg+' / '+DATA.perf.loopMsMax+' ms']]:[])
+.map(function(c){return '<div class="card"><div class="l">'+c[0]+'</div><div class="v">'+c[1]+'</div></div>';}).join('');}
+renderCards();
+
+var sel=-1,pinned=false,Sg,D,B,R,Sc;
+// The field view (driver path and shot locations) is switched off for now. Set SHOW_FIELD to true, and remove
+// style="display:none" from the fieldPanel div above, to bring it back once the odometry is tuned.
+var SHOW_FIELD=false,K=1;
+if(SHOW_FIELD){
+var FIELD_PX=5;function px(v){return Math.round(v*FIELD_PX*10)/10;}function py(v){return Math.round((144-v)*FIELD_PX*10)/10;}
+var pts=DATA.path.map(function(p){return px(p[0])+','+py(p[1]);});
+var imgTag=FIELD_IMG?'<image href="'+FIELD_IMG+'" width="720" height="720"/>':'<rect width="720" height="720" fill="#2a2a2a"/>';
+// The drawing area is the field (0..144 in). If the logged positions go outside it (odometry not tuned yet),
+// the area grows to hold them all, so nothing is cut off, and a warning is shown.
+var minX=0,maxX=144,minY=0,maxY=144;
+DATA.path.forEach(function(p){minX=Math.min(minX,p[0]);maxX=Math.max(maxX,p[0]);minY=Math.min(minY,p[1]);maxY=Math.max(maxY,p[1]);});
+S.forEach(function(s){if(s.x==null||s.y==null)return;minX=Math.min(minX,s.x);maxX=Math.max(maxX,s.x);minY=Math.min(minY,s.y);maxY=Math.max(maxY,s.y);});
+var outside=(minX<-1||maxX>145||minY<-1||maxY>145);
+if(outside){minX-=6;maxX+=6;minY-=6;maxY+=6;}
+var vbW=(maxX-minX)*FIELD_PX,vbH=(maxY-minY)*FIELD_PX,K=Math.max(vbW,vbH)/720;
+var warn=outside?'<div style="font-size:12px;color:#a32d2d;background:#fcebeb;border-radius:6px;padding:6px 10px;margin-bottom:6px;max-width:520px;">Logged positions go outside the 144 in field (x '+Math.round(DATA.path.length?Math.min.apply(null,DATA.path.map(function(p){return p[0];})):0)+' to '+Math.round(Math.max.apply(null,DATA.path.map(function(p){return p[0];})))+' in, y '+Math.round(Math.min.apply(null,DATA.path.map(function(p){return p[1];})))+' to '+Math.round(Math.max.apply(null,DATA.path.map(function(p){return p[1];})))+' in). The odometry is probably not tuned yet, so positions are not reliable. The real field is the picture; the view is zoomed out to show everything.</div>':'';
+var svg='<svg viewBox="'+(minX*FIELD_PX)+' '+((144-maxY)*FIELD_PX)+' '+vbW+' '+vbH+'" style="width:100%;max-width:520px;display:block;">'+imgTag+'<polyline points="'+pts.join(' ')+'" fill="none" stroke="#4da3ff" stroke-width="'+(3*K)+'" stroke-linejoin="round" stroke-linecap="round" opacity="0.9"/>';
+S.forEach(function(s,i){if(s.x==null||s.y==null)return;svg+='<g data-i="'+i+'" style="cursor:pointer"><circle cx="'+px(s.x)+'" cy="'+py(s.y)+'" r="'+(12*K)+'" fill="'+FILL[ci(s)]+'" stroke="#fff" stroke-width="'+(2*K)+'"/><text x="'+px(s.x)+'" y="'+(py(s.y)+4*K)+'" font-size="'+(12*K)+'" font-weight="500" text-anchor="middle" fill="'+TXT[ci(s)]+'">'+s.n+'</text></g>';});
+document.getElementById('field').innerHTML=warn+svg+'</svg>';
+document.querySelectorAll('#field g').forEach(function(g){var i=+g.getAttribute('data-i');
+g.addEventListener('mouseenter',function(){if(!pinned)setSel(i,false);});
+g.addEventListener('mouseleave',function(){if(!pinned)setSel(-1,false);});
+g.addEventListener('click',function(){setSel(i,true);});});
+}
+
+var grid='rgba(128,128,128,0.2)',tick='#777';
+function ax(t,min,max){return {min:min,max:max,title:{display:true,text:t,color:tick,font:{size:11}},ticks:{color:tick,font:{size:11}},grid:{color:grid},border:{color:grid}};}
+// Same as ax() but with a fixed width for the y axis, so the RPM chart and the cycle chart line up exactly.
+function ay(t,min,max){var o=ax(t,min,max);o.afterFit=function(sc){sc.width=64;};return o;}
+var marks={id:'marks',afterDatasetsDraw:function(c){var g=c.ctx,m=c.getDatasetMeta(0),id=c.canvas.id;g.save();g.textAlign='center';g.textBaseline='middle';
+m.data.forEach(function(p,i){var s=S[i];
+{var lab=id==='cb2'?(s.sc==null?'?':String(s.sc)):id==='cdist'?(s.dist==null?null:Math.round(s.dist)+' cm'):id==='cs'?(s.sag==null?null:Math.round(s.sag)+' RPM'):(s.cy==null?null:s.cy.toFixed(1)+' s'+(s.cyStart?'*':''));if(lab==null)return;g.font='500 12px system-ui';g.fillStyle='#333';g.fillText(lab,p.x,p.y-10);
+if(i===sel){var pr=p.getProps(['x','y','base','width'],true);g.strokeStyle='#1a1a1a';g.lineWidth=2.5;g.strokeRect(pr.x-pr.width/2-2,pr.y-2,pr.width+4,pr.base-pr.y+2);}}});
+g.restore();}};
+var bands={id:'bands',beforeDatasetsDraw:function(c){var x=c.scales.x,a2=c.chartArea,g=c.ctx;g.save();
+if(c.canvas.id==='cdist'){var y=c.scales.y;rows.forEach(function(r,i){var y0=y.getPixelForValue(Math.min(r[1],y.max)),y1=y.getPixelForValue(Math.max(r[0],y.min));
+if(y1<=y0)return;
+if(i%2===0){g.fillStyle='rgba(128,128,128,0.13)';g.fillRect(a2.left,y0,a2.right-a2.left,y1-y0);}
+g.fillStyle='#888';g.font='11px system-ui';g.textAlign='right';g.fillText(r[2]+' RPM',a2.right-6,Math.min(y1-6,y0+13));});}
+else{S.forEach(function(s,i){var x0=x.getPixelForValue(s.t),x1=x.getPixelForValue(s.t+1.5);g.fillStyle=FILL[ci(s)];g.globalAlpha=(i===sel)?0.6:0.35;g.fillRect(x0,a2.top,Math.max(x1-x0,3),a2.bottom-a2.top);g.globalAlpha=1;
+g.fillStyle=(i===sel)?'#1a1a1a':'#777';g.font='500 11px system-ui';g.textAlign='center';g.fillText(s.n,(x0+x1)/2,a2.top+12);});}
+g.restore();}};
+function hov(e,els){if(pinned)return;setSel(els.length?els[0].index:-1,false);}
+function clk(e,els){if(els.length)setSel(els[0].index,true);}
+var distVals=S.map(function(s){return s.dist;}).filter(function(v){return v!=null;});
+var dMin=Math.floor(Math.min.apply(null,distVals.concat([130]))/10)*10-10,dMax=Math.ceil(Math.max.apply(null,distVals.concat([210]))/10)*10+10;
+var sagMax=Math.max.apply(null,S.map(function(s){return s.sag||0;}).concat([60]))*1.2;
+var cyMax=Math.max.apply(null,S.map(function(s){return s.cy||0;}).concat([10]))*1.2;
+// RPM axis: sized from the readings near the usual speed, so the spin-up from 0 at the start and a 0 glitch don't squash the chart.
+var rpmVals=RP.map(function(p){return p.y;}),srt=rpmVals.slice().sort(function(a,b){return a-b;}),med=srt.length?srt[Math.floor(srt.length/2)]:2000;
+var near=rpmVals.filter(function(v){return Math.abs(v-med)<600;});
+var rLo=Math.floor((Math.min.apply(null,near.concat([med]))-30)/50)*50,rHi=Math.ceil((Math.max.apply(null,near.concat([med]))+30)/50)*50;
+var tx=function(){return Object.assign({type:'linear',offset:false},ax('Match time (s)',0,Math.ceil(tEnd)));};
+Sg=new Chart(document.getElementById('cs'),{type:'bar',plugins:[marks],data:{datasets:[{data:S.map(function(s){return {x:s.t,y:s.sag};}),backgroundColor:S.map(function(s){return FILL[ci(s)];}),borderColor:S.map(function(s){return RING[ci(s)];}),borderWidth:1,borderRadius:4,barThickness:18}]},
+options:{responsive:true,maintainAspectRatio:false,animation:false,onHover:hov,onClick:clk,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){var s=S[c.dataIndex];return 'Shot '+s.n+': sag '+s.sag+' RPM (target '+s.tgt+')';}}}},scales:{x:tx(),y:ay('RPM',0,sagMax)}}});
+D=new Chart(document.getElementById('cdist'),{type:'bar',plugins:[bands,marks],data:{datasets:[{data:S.map(function(s){return {x:s.t,y:s.dist};}),backgroundColor:S.map(function(s){return FILL[ci(s)];}),borderColor:S.map(function(s){return RING[ci(s)];}),borderWidth:1,borderRadius:4,barThickness:18}]},
+options:{responsive:true,maintainAspectRatio:false,animation:false,onHover:hov,onClick:clk,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){var s=S[c.dataIndex];return 'Shot '+s.n+': '+s.dist+' cm';}}}},scales:{x:tx(),y:ay('cm',dMin,dMax)}}});
+// Each bar sits at the time of its shot, on the same time axis as the RPM chart above.
+B=new Chart(document.getElementById('cc'),{type:'bar',plugins:[marks],data:{datasets:[{data:S.map(function(s){return {x:s.t,y:s.cy};}),backgroundColor:S.map(function(s){return FILL[ci(s)];}),borderColor:S.map(function(s){return RING[ci(s)];}),borderWidth:1,borderRadius:4,barThickness:18}]},
+options:{responsive:true,maintainAspectRatio:false,animation:false,onHover:hov,onClick:clk,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){var s=S[c.dataIndex];return 'Shot '+s.n+': '+s.cy+(s.cyStart?' s since PLAY (first shot)':' s since the previous shot');}}}},scales:{x:Object.assign({type:'linear',offset:false},ax('Match time (s)',0,Math.ceil(tEnd))),y:ay('Seconds',0,cyMax)}}});
+function setScore(i,v){S[i].sc=v;saveScores();Sc.data.datasets[0].data=S.map(function(s){return {x:s.t,y:s.sc==null?0:s.sc};});
+[B,Sg,D,Sc].forEach(function(ch){var d=ch.data.datasets[0];d.backgroundColor=colorsOf(S);d.borderColor=ringsOf(S);ch.update('none');});R.update('none');renderTable();renderCards();}
+// Three dashed slots above every shot show where to click: the top of the slot you click is the score.
+var slots={id:'slots',beforeDatasetsDraw:function(c){var g=c.ctx,x=c.scales.x,y=c.scales.y;g.save();g.strokeStyle='#999';g.setLineDash([3,3]);g.lineWidth=1;
+S.forEach(function(s){var px=x.getPixelForValue(s.t);if(px<c.chartArea.left-1||px>c.chartArea.right+1)return;for(var v=1;v<=4;v++){var y1=y.getPixelForValue(v),y0=y.getPixelForValue(v-1);g.strokeRect(px-14,y1+1,28,y0-y1-2);}});g.restore();}};
+Sc=new Chart(document.getElementById('cb2'),{type:'bar',plugins:[slots,marks],data:{datasets:[{data:S.map(function(s){return {x:s.t,y:s.sc==null?0:s.sc};}),backgroundColor:colorsOf(S),borderColor:ringsOf(S),borderWidth:1,borderRadius:2,barThickness:26}]},
+options:{responsive:true,maintainAspectRatio:false,animation:false,onHover:hov,plugins:{legend:{display:false},tooltip:{enabled:false}},scales:{x:tx(),y:Object.assign(ay('Balls scored',0,4.6),{ticks:{stepSize:1,color:tick,font:{size:11},callback:function(v){return v<=4?v:'';}}})}}});
+// Plain canvas click, so entry does not depend on Chart.js element hit-testing.
+Sc.canvas.style.cursor='pointer';
+Sc.canvas.addEventListener('click',function(ev){var r=Sc.canvas.getBoundingClientRect(),px=ev.clientX-r.left,py=ev.clientY-r.top,best=-1,bd=1e9;
+S.forEach(function(s,i){var d=Math.abs(Sc.scales.x.getPixelForValue(s.t)-px);if(d<bd){bd=d;best=i;}});
+if(best<0||bd>16||py<Sc.chartArea.top||py>Sc.chartArea.bottom)return;
+var v=Math.ceil(Sc.scales.y.getValueForPixel(py)-0.001);v=Math.max(0,Math.min(4,v));if(S[best].sc===v&&v>0)v=v-1; // clicking the current top slot lowers it by one.
+setScore(best,v);});
+document.addEventListener('keydown',function(e){if(sel>=0&&/^[0-4]$/.test(e.key))setScore(sel,+e.key);});
+document.getElementById('dl').addEventListener('click',function(){var t='shot_id,balls_scored\n'+S.map(function(s){return s.n+','+(s.sc==null?'':s.sc);}).join('\n')+'\n';var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='balls_scored.csv';a.click();});
+function shotAt(e){var tv=R.scales.x.getValueForPixel(e.x),hit=-1;S.forEach(function(s,i){if(tv>=s.t-0.5&&tv<=s.t+2)hit=i;});return hit;}
+R=new Chart(document.getElementById('cr'),{type:'line',plugins:[bands],data:{datasets:[
+{label:'Actual',data:RP,borderColor:'#1f77b4',borderWidth:2,pointRadius:0,parsing:false},
+{label:'Target',data:TG,borderColor:'#888',borderWidth:1.5,borderDash:[5,4],pointRadius:0,parsing:false,stepped:'before'}]},
+options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'nearest',intersect:false,axis:'x'},plugins:{legend:{display:true,labels:{color:'#555',boxWidth:18,font:{size:12}}},tooltip:{enabled:true,filter:function(i){return i.datasetIndex===0;},callbacks:{title:function(it){return 'Match time '+it[0].parsed.x.toFixed(1)+' s';},label:function(c){return c.datasetIndex===0?'Actual: '+Math.round(c.parsed.y)+' RPM':null;},afterBody:function(it){var t=it[0].parsed.x,tg=null;for(var k=0;k<TG.length&&TG[k].x<=t;k++)tg=TG[k].y;return tg==null?'':'Target: '+Math.round(tg)+' RPM';}}}},scales:{x:Object.assign({type:'linear'},ax('Match time (s)',0,Math.ceil(tEnd))),y:ay('RPM',rLo,rHi)},
+onClick:function(e){var h=shotAt(e);if(h>=0)setSel(h,true);},
+onHover:function(e){if(pinned)return;setSel(shotAt(e),false);}}});
+
+function setSel(i,pin){sel=i;pinned=pin&&i>=0;
+document.querySelectorAll('#field g').forEach(function(g){var k=+g.getAttribute('data-i'),c=g.querySelector('circle');c.setAttribute('stroke',k===sel?'#ffd400':'#fff');c.setAttribute('stroke-width',(k===sel?4:2)*K);c.setAttribute('r',(k===sel?15:12)*K);});
+if(pinned){var s=S[i];R.options.scales.x.min=Math.max(0,s.t-3);R.options.scales.x.max=s.t+6;}else{R.options.scales.x.min=0;R.options.scales.x.max=Math.ceil(tEnd);}
+[B,Sg,D,Sc].forEach(function(ch){ch.options.scales.x.min=R.options.scales.x.min;ch.options.scales.x.max=R.options.scales.x.max;}); // All charts share one time window.
+B.update('none');Sg.update('none');D.update('none');Sc.update('none');R.update('none');
+var rt=document.getElementById('rtext');
+if(i<0){rt.textContent='Hover a shot to see its details.';}
+else{var s2=S[i];rt.textContent='Shot '+s2.n+'  |  at '+s2.t+' s  |  '+s2.dist+' cm  |  target '+s2.tgt+' RPM  |  at gate open '+s2.open+'  |  lowest '+s2.min+'  |  sag '+s2.sag+'  |  cycle '+(s2.cy==null?'--':s2.cy+' s')+'  |  aligned '+(s2.aligned?'yes':'NO (timed out)')+'  |  aim error '+(s2.aim==null?'--':s2.aim+' deg')+'  |  at speed '+(s2.atSpeed?'yes':'NO')+'  |  robot speed '+(s2.speed==null?'--':s2.speed+' in/s'+(s2.speed>MOVING?' (MOVING)':''))+'  |  shoot pressed not near hive, before this shot:'+s2.noTag+'  |  scored '+(s2.sc==null?'not entered':s2.sc);}}
+document.getElementById('clear').addEventListener('click',function(){pinned=false;setSel(-1,false);});
+
+function renderTable(){
+var h='<table><tr><th>Table row</th><th>Target RPM</th><th>Shots</th><th>Scored 0</th><th>Avg sag</th></tr>';
+rows.forEach(function(r,i){var inRow=S.filter(function(s){return s.ri===i;}),sc=inRow.filter(function(s){return s.sc!=null;}),z=sc.filter(function(s){return s.sc===0;}).length,pct=sc.length?Math.round(100*z/sc.length):0,flag=sc.length>=2&&pct>=35;
+h+='<tr><td>'+r[0]+(r[1]>900?'+':' to '+r[1])+' cm</td><td>'+r[2]+'</td><td>'+inRow.length+'</td><td class="'+(flag?'flag':'')+'">'+z+' of '+sc.length+(sc.length?' ('+pct+'%)':'')+(flag?'  check':'')+'</td><td>'+(inRow.length?Math.round(avg(inRow,function(s){return s.sag||0;}))+' RPM':'--')+'</td></tr>';});
+document.getElementById('tcheck').innerHTML=h+'</table>'+(DATA.settings?'<details style="margin-top:10px;font-size:12px;color:#555;"><summary>Settings this match ran with</summary><pre style="white-space:pre-wrap;">'+DATA.settings.replace(/</g,'&lt;')+'</pre></details>':'');
+}
+renderTable();
+</script></body></html>
