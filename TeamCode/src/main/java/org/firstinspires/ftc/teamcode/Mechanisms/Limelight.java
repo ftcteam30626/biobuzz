@@ -69,7 +69,6 @@ public class Limelight implements Mechanism {
     private double tagYawDeg = Double.NaN;
     private double centerBearingDeg = Double.NaN;   // + = hive center is to the right.
     private double hiveDistanceIn = Double.NaN;     // Camera to hive center, inches.
-    private String mode = "DRIVING";
 
     /**
      * Same as init(hardwareMap, DEFAULT_ALLIANCE). Use this in test/tuning OpModes that
@@ -102,31 +101,27 @@ public class Limelight implements Mechanism {
      * Otherwise it returns driverTurn unchanged.
      */
     public double turnPower(boolean aligning, double driverTurn) {
-        if (!aligning) {
-            mode = "DRIVING";
-            return driverTurn;
-        }
-        boolean useCenter = ALIGN_TO_HIVE_CENTER && !Double.isNaN(centerBearingDeg);
-        double error = useCenter ? centerBearingDeg : (tagYawDeg - TARGET_YAW_DEG);
-        if (Double.isNaN(error)) {
-            mode = "ALIGNING - NO TAG";
-            return 0.0;
-        }
-        if (Math.abs(error) <= ALIGN_DEADBAND_DEG) {
-            mode = "ALIGNED";
-            return 0.0;
-        }
-        mode = "ALIGNING";
+        if (!aligning) return driverTurn;
+        double error = alignErrorDeg();
+        if (Double.isNaN(error)) return 0.0;                            // No tag: don't spin blind.
+        if (Math.abs(error) <= ALIGN_DEADBAND_DEG) return 0.0;          // Aligned.
         return computeTurnPower(TURN_SIGN * error);
     }
 
-    public String mode() { return mode; }
-    public double tagYawDeg() { return tagYawDeg; }
+    /** True when a tag is seen and the robot is within ALIGN_DEADBAND_DEG of straight at the hive. */
+    public boolean isAligned() {
+        double error = alignErrorDeg();
+        return !Double.isNaN(error) && Math.abs(error) <= ALIGN_DEADBAND_DEG;
+    }
+
+    // Degrees still to turn: the hive center bearing, or the tag yaw if the center isn't known. NaN with no tag.
+    private double alignErrorDeg() {
+        boolean useCenter = ALIGN_TO_HIVE_CENTER && !Double.isNaN(centerBearingDeg);
+        return useCenter ? centerBearingDeg : (tagYawDeg - TARGET_YAW_DEG);
+    }
+
     public double centerBearingDeg() { return centerBearingDeg; }
     public double hiveDistanceCm() { return hiveDistanceIn * 2.54; }   // NaN if no hive tag.
-    public boolean resultValid() { return result != null && result.isValid(); }
-    public int pipelineIndex() { return result == null ? -1 : (int) result.getPipelineIndex(); }
-
     // Runs every loop automatically (FearOfBot lists this mechanism).
     @Override
     public void periodic() {
@@ -155,8 +150,7 @@ public class Limelight implements Mechanism {
                 hiveDistanceIn = Math.sqrt(
                         hiveCenter[0] * hiveCenter[0]
                                 + hiveCenter[1] * hiveCenter[1]
-                                + hiveCenter[2] * hiveCenter[2]);
-            }
+                                + hiveCenter[2] * hiveCenter[2]);            }
         }
     }
 

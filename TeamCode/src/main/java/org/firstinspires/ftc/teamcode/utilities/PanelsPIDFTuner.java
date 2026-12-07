@@ -1,7 +1,6 @@
 package org.firstinspires.ftc.teamcode.utilities;
 
 import com.bylazar.configurables.annotations.Configurable; // Lets us edit numbers live in Panels.
-import com.pedropathing.ivy.commands.Commands;             // Makes one-time Commands for buttons.
 
 import org.firstinspires.ftc.teamcode.Mechanisms.Outtake;
 import org.firstinspires.ftc.teamcode.teleOp.FearOfBot;
@@ -48,18 +47,21 @@ public class PanelsPIDFTuner extends NextOpMode {
         robot.limelight.init(hardwareMap);
         robot.intake.init(hardwareMap);
 
+        robot.drivetrain.setDriverGamepad(gamepad1); // The sticks drive whenever no other command is using the drivetrain.
+
         CommandGamepad driver = new CommandGamepad(gamepad1);
         driver.x().onTrue(robot.outtake.shoot());
-        driver.y().onTrue(Commands.instant(() -> robot.intake.toggleReverse()));
+        driver.y().onTrue(robot.intake.flipDirection());
+        driver.leftTrigger().isOver(0.5).whileTrue(robot.drivetrain.alignDrive(gamepad1, robot.limelight));
     }
 
     // Runs once when PLAY is pressed.
     @Override
     public void start() {
         robot.drivetrain.init(hardwareMap);
-        robot.outtake.begin();
+        robot.outtake.spinUp().schedule();
         robot.intake.turnOn().schedule();
-        robot.transfer.setOn(true);
+        robot.transfer.turnOn().schedule();
     }
 
     // Runs every loop while PLAY is active.
@@ -68,13 +70,6 @@ public class PanelsPIDFTuner extends NextOpMode {
         // Send the Panels values to the shooter every loop.
         robot.outtake.setGains(P, I, D, F);
         robot.outtake.setTargetRpm(TARGET_RPM);
-
-        // Drive, with LT to align.
-        double forward = -gamepad1.left_stick_y;
-        double strafe = gamepad1.left_stick_x;
-        boolean aligning = gamepad1.left_trigger > 0.5;
-        double turn = robot.limelight.turnPower(aligning, gamepad1.right_stick_x);
-        robot.drivetrain.drive(forward, strafe, turn);
 
         // Tuning readouts. The mechanisms add their own lines.
         robot.panels.addData("Target RPM", TARGET_RPM);
@@ -86,6 +81,7 @@ public class PanelsPIDFTuner extends NextOpMode {
     // Runs once when STOP is pressed.
     @Override
     public void end() {
+        robot.drivetrain.setDriverGamepad(null);
         robot.drivetrain.stopNow();
         robot.outtake.stopNow();
         robot.intake.stopNow();

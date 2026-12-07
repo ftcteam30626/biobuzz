@@ -2,6 +2,10 @@ package org.firstinspires.ftc.teamcode.teleOp;
 
 import com.bylazar.telemetry.PanelsTelemetry;   // Panels: the laptop screen for numbers and live tuning.
 import com.bylazar.telemetry.TelemetryManager;  // The object every mechanism adds its readouts to.
+import com.pedropathing.ivy.Command;
+import com.pedropathing.ivy.commands.Commands;
+import com.pedropathing.ivy.groups.Groups;
+import com.qualcomm.robotcore.hardware.Gamepad;
 import org.firstinspires.ftc.robotcore.external.Telemetry; // The Driver Station screen.
 
 import org.firstinspires.ftc.teamcode.Mechanisms.Drivetrain;
@@ -50,6 +54,79 @@ public class FearOfBot implements NextRobot {
     public Set<Mechanism> getMechanisms() {
         // Set.of(...) would be shorter, but it crashes on the Control Hub's older Android version.
         return new HashSet<>(Arrays.asList(drivetrain, outtake, intake, transfer, limelight, light));
+    }
+
+    // The shot that is running (or the last one). Used to ignore X while a shot is still going.
+    private Command activeShot = Command.NOOP;
+
+    /**
+     * The X-button shot. Bind it with onTrue(). Each press builds and starts a fresh shot at the
+     * table RPM for the current hive distance, and is ignored while a shot is running. If the
+     * Limelight does not see a hive tag at the moment of the press, no shot starts and the light
+     * blinks red instead. Pressing X again while it blinks stops the blink.
+     *
+     * The shot, in order:
+     *   1. pick the table row for the distance (RPM + PIDF)
+     *   2. at the same time: open the intake gate, align to the hive (sticks still drive forward
+     *      and strafe), and wait for the shooter to reach speed. This step ends only when the
+     *      robot is aligned AND the shooter is at speed, so neither is cut short. Outtake.ALIGN_WAIT_MS
+     *      is a safety cap: if that much time passes (say the tag drops out of view), the shot goes on anyway.
+     *   3. open the shooter gate for Outtake.GATE_OPEN_MS
+     *   4. close the intake gate, then the shooter gate (so the shooter gate never closes first),
+     *      then turn the light off
+     */
+    public Command shoot(Gamepad driver) {
+        // This instant command runs once per X press. All it does is decide whether to start a shot.
+        return Commands.instant(() -> {
+            double distanceCm = limelight.hiveDistanceCm();
+            if (activeShot.isScheduled()) return; // A shot is already going, so ignore this press.
+            if (Double.isNaN(distanceCm)) { // No hive tag in view right now.
+                // First press: tell the driver with a red blink. Pressing X again during the blink stops it.
+                if (light.isNoTagBlinking()) light.stopNoTagBlink().schedule();
+                else light.blinkNoTag().schedule();
+                return;
+            }
+            light.stopNoTagBlink().schedule(); // A tag is in view, so any leftover no-tag blink is over.
+
+            // Quick guide to the building blocks below:
+            //   Groups.sequential(a, b, c)  = do a, then b, then c, one after another.
+            //   Groups.parallel(a, b, c)    = do a, b and c at the same time; done when ALL are done.
+            //   Groups.deadline(main, x)    = do main and x at the same time; when MAIN finishes, stop x.
+            //   Groups.race(a, b)           = do a and b at the same time; when EITHER finishes, stop the other.
+            //   Commands.waitUntil(test)    = wait until test is true.
+            //   Commands.waitMs(ms)         = wait that many milliseconds.
+            activeShot = Groups.sequential(
+
+                    // 1. Set the shooter speed for this distance. It is its own step so the new
+                    //    target is set before step 2 checks whether the shooter is at speed.
+                    outtake.prepareShot(distanceCm),
+
+                    // 2. Get ready to fire. Three things happen together, but we only move on
+                    //    once the robot is lined up AND the shooter is at speed.
+                    //    The race adds a safety timer: if it takes longer than ALIGN_WAIT_MS
+                    //    (for example the tag went out of view), we move on anyway.
+                    Groups.race(
+                            Groups.deadline(
+                                    // Main part (step 2 ends when all of these are finished):
+                                    Groups.parallel(
+                                            Commands.waitUntil(outtake::atTargetRpm), // shooter up to speed
+                                            Commands.waitUntil(limelight::isAligned), // robot lined up with the hive
+                                            intake.gateOpen()),                       // open the intake gate
+                                    // Runs alongside, and stops when the main part is done:
+                                    drivetrain.alignDrive(driver, limelight)),        // turns the robot toward the hive
+                            Commands.waitMs(Outtake.ALIGN_WAIT_MS)),                  // safety timer
+
+                    // 3. Fire: open the shooter gate and hold it open for a moment.
+                    outtake.gateOpen(),
+                    Commands.waitMs(Outtake.GATE_OPEN_MS),
+
+                    // 4. Clean up: close the intake gate first, then the shooter gate,
+                    //    then turn the light off (the shot is over).
+                    intake.gateClose(),
+                    outtake.gateClose(),
+                    light.clear());
+            activeShot.schedule(); // Start it. From here the scheduler runs it by itself.
+        });
     }
 
     /**

@@ -19,9 +19,11 @@ import dev.nextftc.units.Units;
  *   shooterGateServo = servo that blocks/unblocks the balls
  *
  * HOW IT WORKS:
- *   - begin() puts the gate at GATE_START and spins the motor to TARGET_RPM.
+ *   - spinUp() puts the gate at GATE_START and spins the motor to TARGET_RPM.
  *   - changeTargetRpm() speeds the shooter up or down while it runs (used by the tester OpModes).
- *   - shoot() is the only Command: gate -> GATE_SHOOT, wait GATE_OPEN_MS, gate -> GATE_START.
+ *   - A shot is a command sequence: prepareShot(distance) -> wait for atTargetRpm() -> gateOpen() -> wait GATE_OPEN_MS -> gateClose().
+ *     FearOfBot.shoot() builds the full one (it also aligns and works the intake gate).
+ *   - shoot() is the short version: gateOpen(), wait GATE_OPEN_MS, gateClose().
  *   - periodic() publishes this mechanism's readouts (target and actual RPM) to Panels every loop.
  */
 public class Outtake implements Mechanism {
@@ -33,8 +35,7 @@ public class Outtake implements Mechanism {
     public static double GATE_SHOOT = 0.45;    // Gate position while shooting.
     public static long GATE_OPEN_MS = 1500;   // How long the gate stays at GATE_SHOOT.
     public static double RPM_TOLERANCE = 10;  // requestShot() opens the gate only when the shooter is within this many RPM of target.
-    public static long SHOT_WAIT_MS = 1500;   // If the shooter hasn't reached tolerance by then, requestShot() fires anyway.
-    public static long ALIGN_WAIT_MS = 2000; // How long requestShot() keeps the robot aligning before the shooter gate opens.
+    public static long ALIGN_WAIT_MS = 2000; // Safety cap: most a shot waits for aligned + at speed before the shooter gate opens anyway.
 
     // ---- PIDF gains (copied from the Shooter tuning; retune if needed) ----
     public static double kP = 0.007;
@@ -115,11 +116,6 @@ public class Outtake implements Mechanism {
                 : DistanceToVelocityReferenceTable[DistanceToVelocityReferenceTable.length - 1];
     }
 
-    /** RPM from the table for this distance (cm). */
-    public double rpmForDistance(double distanceCm) {
-        return entryForDistance(distanceCm).rpm;
-    }
-
     /** Sets the shooter to an exact RPM, clipped to 0 MAX_RPM, and sends it to the motor. */
     public void setTargetRpm(double rpm) {
         targetRpm = Range.clip(rpm, 0, MAX_RPM);
@@ -128,9 +124,9 @@ public class Outtake implements Mechanism {
 
     /**
      * Sets the gate to GATE_START and spins the shooter motor to TARGET_RPM.
-     * Call once when PLAY starts. This is a plain method, not a Command.
+     * spinUp() runs this as a command.
      */
-    public void begin() {
+    private void begin() {
         shooterGateServo.setPosition(GATE_START);
         targetRpm = TARGET_RPM;
         shooterMotor.setVelocitySetpoint(Units.getRpm(targetRpm));
@@ -150,77 +146,43 @@ public class Outtake implements Mechanism {
         return Math.abs(actualRpm() - targetRpm) <= RPM_TOLERANCE;
     }
 
-    // ---- Shot sequence for requestShot(): the gate only opens once the shooter is at speed ----
-    private enum ShotPhase { IDLE, ALIGNING, SPINNING_UP, FIRING, FIRING_DONE }
-    private ShotPhase shotPhase = ShotPhase.IDLE;
-    private long shotPhaseStartMs;
+    // ---- Commands. A shot is built from these (see FearOfBot.shoot()) ----
 
-    /**
-     * Starts a shot at the table RPM for this distance (cm). Order of events:
-     *   1. ALIGNING: the robot aligns for ALIGN_WAIT_MS
-     *   2. SPINNING_UP: the shooter gate opens once the shooter is at speed (or after SHOT_WAIT_MS)
-     *   3. the shooter gate stays open for GATE_OPEN_MS, then it waits (FIRING_DONE) until
-     *      the OpMode calls endShot(), which closes it. The OpMode closes the intake first, so
-     *      the shooter gate always closes with or after the intake gate.
-     * isShotActive() stays true until endShot() is called.
-     * Ignored while a shot is already running. This is a plain method, not a Command.
-     */
-    public void requestShot(double distanceCm) {
-        if (shotPhase != ShotPhase.IDLE) return;
-        ShooterTableEntry entry = entryForDistance(distanceCm);
-        setGains(entry.kP, entry.kI, entry.kD, entry.kF); // This row's PIDF.
-        setTargetRpm(entry.rpm);
-        shotPhase = ShotPhase.ALIGNING;
-        shotPhaseStartMs = System.currentTimeMillis();
+    // Stands in for the shooter gate servo when a command claims it, so gate commands and motor
+    // commands (which claim `this`) can run at the same time.
+    private final Object gateLock = new Object();
+
+    /** begin() as a command: gate to GATE_START and the shooter to TARGET_RPM. Schedule at PLAY. */
+    public Command spinUp() {
+        return Commands.instant(this::begin).requiring(this, gateLock);
     }
 
-    // Moves the shot forward each loop through ALIGNING -> SPINNING_UP -> FIRING -> FIRING_DONE.
-    private void updateShot() {
-        long now = System.currentTimeMillis();
-        if (shotPhase == ShotPhase.ALIGNING && now - shotPhaseStartMs >= ALIGN_WAIT_MS) {
-            shotPhase = ShotPhase.SPINNING_UP;
-            shotPhaseStartMs = now;
-        } else if (shotPhase == ShotPhase.SPINNING_UP
-                && (atTargetRpm() || now - shotPhaseStartMs >= SHOT_WAIT_MS)) {
-            shooterGateServo.setPosition(GATE_SHOOT);
-            shotPhase = ShotPhase.FIRING;
-            shotPhaseStartMs = now;
-        } else if (shotPhase == ShotPhase.FIRING && now - shotPhaseStartMs >= GATE_OPEN_MS) {
-            shotPhase = ShotPhase.FIRING_DONE; // Gate stays open until endShot().
-        }
+    /** Picks this distance's (cm) table row: sets its PIDF gains and spins the shooter to its RPM. */
+    public Command prepareShot(double distanceCm) {
+        return instant(() -> {
+            ShooterTableEntry entry = entryForDistance(distanceCm);
+            setGains(entry.kP, entry.kI, entry.kD, entry.kF);
+            setTargetRpm(entry.rpm);
+        });
     }
 
-    /** True during the ALIGN_WAIT_MS align part of a shot (the robot should keep aligning). */
-    public boolean isAligning() {
-        return shotPhase == ShotPhase.ALIGNING;
+    /** Opens the shooter gate (GATE_SHOOT). */
+    public Command gateOpen() {
+        return Commands.instant(() -> shooterGateServo.setPosition(GATE_SHOOT)).requiring(gateLock);
     }
 
-    /** True once the shot's open time is over and the shooter gate is still open, waiting for endShot(). */
-    public boolean isFiringDone() {
-        return shotPhase == ShotPhase.FIRING_DONE;
-    }
-
-    /** Closes the shooter gate and ends the shot. Call after the intake gate has been closed. */
-    public void endShot() {
-        shooterGateServo.setPosition(GATE_START);
-        shotPhase = ShotPhase.IDLE;
+    /** Closes the shooter gate (GATE_START). */
+    public Command gateClose() {
+        return Commands.instant(() -> shooterGateServo.setPosition(GATE_START)).requiring(gateLock);
     }
 
     /** Gate to GATE_SHOOT, wait GATE_OPEN_MS, then gate back to GATE_START. */
     public Command shoot() {
-        return instant(() -> shooterGateServo.setPosition(GATE_SHOOT))
-                .then(Commands.waitMs(GATE_OPEN_MS))
-                .then(instant(() -> shooterGateServo.setPosition(GATE_START)));
-    }
-
-    /** True from requestShot() until the shooter gate has closed again. */
-    public boolean isShotActive() {
-        return shotPhase != ShotPhase.IDLE;
+        return gateOpen().then(Commands.waitMs(GATE_OPEN_MS), gateClose());
     }
 
     /** Stops the shooter motor right now. Use this in an OpMode's end(). */
     public void stopNow() {
-        shotPhase = ShotPhase.IDLE;
         shooterMotor.setThrottle(0.0);
         shooterMotor.update();
     }
@@ -237,7 +199,6 @@ public class Outtake implements Mechanism {
         shooterMotor.getVelocityConstants().setKI(gainI);
         shooterMotor.getVelocityConstants().setKD(gainD);
         shooterMotor.getVelocityConstants().setKV(gainF); // NextFTC calls F "kV".
-        updateShot();
         addTelemetry(panels);
     }
 
