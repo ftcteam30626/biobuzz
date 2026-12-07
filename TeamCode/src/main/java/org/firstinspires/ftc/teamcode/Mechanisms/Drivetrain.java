@@ -1,13 +1,10 @@
 package org.firstinspires.ftc.teamcode.Mechanisms;
 
-import com.bylazar.telemetry.PanelsTelemetry;      // The one Panels manager shared by the whole robot.
-import com.bylazar.telemetry.TelemetryManager;     // The Panels object this mechanism adds its readout to.
 import com.pedropathing.ivy.Command;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.hardware.VoltageSensor; // Reads the battery voltage.
 
 import dev.nextftc.robot.Mechanism;
 
@@ -17,9 +14,6 @@ public class Drivetrain implements Mechanism {
     private DcMotor leftBack;
     private DcMotor rightFront;
     private DcMotor rightBack;
-
-    private final TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
-    private VoltageSensor batteryVoltage; // Set by init(); null until then.
 
     /** Finds the motors. Call once from the OpMode's start(), when the hardware map is ready. */
     public void init(HardwareMap hardwareMap) {
@@ -37,8 +31,6 @@ public class Drivetrain implements Mechanism {
         leftBack.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         rightFront.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         rightBack.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-
-        batteryVoltage = hardwareMap.voltageSensor.iterator().next();
     }
 
     // The gamepad that drives by default, or null for none. See setDriverGamepad().
@@ -113,6 +105,5 @@ public class Drivetrain implements Mechanism {
     // Runs every loop automatically (FearOfBot lists this mechanism).
     @Override
     public void periodic() {
-        if (batteryVoltage != null) panels.addData("Telemetry voltage", batteryVoltage.getVoltage());
     }
 }

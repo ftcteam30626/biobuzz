@@ -57,53 +57,41 @@ public class Outtake implements Mechanism {
     // The speed the shooter is commanded to hold right now. Not final: changeTargetRpm() moves it.
     private double targetRpm = TARGET_RPM;
 
-    // The gains periodic() sends to the motor. Start at the defaults above; setGains() changes them at runtime.
-    private double gainP = kP;
-    private double gainI = kI;
-    private double gainD = kD;
-    private double gainF = kF;
-
-    /** Sets the PIDF gains used from now on, without changing the defaults. Tuner OpModes use this. */
-    public void setGains(double p, double i, double d, double f) {
-        gainP = p;
-        gainI = i;
-        gainD = d;
-        gainF = f;
+    /** Applies the fixed PIDF gains above once, when the mechanism is created. */
+    public Outtake() {
+        setGains(kP, kI, kD, kF);
     }
 
-    /** One row of the distance table: a distance range (cm) and the RPM and PIDF gains to use in it. */
+    /** Sends PIDF gains to the motor right now. The constructor uses it once; PanelsPIDFTuner calls it to tune live. */
+    public void setGains(double p, double i, double d, double f) {
+        shooterMotor.getVelocityConstants().setKP(p);
+        shooterMotor.getVelocityConstants().setKI(i);
+        shooterMotor.getVelocityConstants().setKD(d);
+        shooterMotor.getVelocityConstants().setKV(f); // NextFTC calls F "kV".
+    }
+
+    /** One row of the distance table: a distance range (cm) and the RPM to use in it. */
     public static final class ShooterTableEntry {
         public final double minCm;  // Row applies from this distance (inclusive)...
         public final double maxCm;  // ...up to this distance (exclusive).
         public final double rpm;
-        public final double kP, kI, kD, kF;
 
-        public ShooterTableEntry(double minCm, double maxCm, double rpm,
-                                 double kP, double kI, double kD, double kF) {
+        public ShooterTableEntry(double minCm, double maxCm, double rpm) {
             this.minCm = minCm;
             this.maxCm = maxCm;
             this.rpm = rpm;
-            this.kP = kP;
-            this.kI = kI;
-            this.kD = kD;
-            this.kF = kF;
         }
     }
 
     // ---- Distance -> RPM table (measured RPMs; each row's range runs halfway to the neighbouring measurements) ----
-    // Every row carries its own PIDF. They all start at the default gains above; tune a row to change it.
     // Sorted by distance. The measured distances were 131, 140, 160, 170, 175, 180, 183, 190, 200, 210 cm.
     public static final ShooterTableEntry[] DistanceToVelocityReferenceTable = {
-            new ShooterTableEntry(0,     135.5,                   1950, kP, kI, kD, kF),
-            new ShooterTableEntry(135.5, 150,                     1980, kP, kI, kD, kF),
-            new ShooterTableEntry(150,   165,                     1920, kP, kI, kD, kF),
-            new ShooterTableEntry(165,   172.5,                   1940, kP, kI, kD, kF),
-            new ShooterTableEntry(172.5, 177.5,                   2050, kP, kI, kD, kF),
-            new ShooterTableEntry(177.5, 181.5,                   2145, kP, kI, kD, kF),
-            new ShooterTableEntry(181.5, 186.5,                   2110, kP, kI, kD, kF),
-            new ShooterTableEntry(186.5, 195,                     2120, kP, kI, kD, kF),
-            new ShooterTableEntry(195,   205,                     2135, kP, kI, kD, kF),
-            new ShooterTableEntry(205,   Double.POSITIVE_INFINITY, 2220, kP, kI, kD, kF)
+            new ShooterTableEntry(0 ,150, 1950),
+            new ShooterTableEntry(150 ,165, 2010),
+            new ShooterTableEntry(165 ,175, 2030),
+            new ShooterTableEntry(175 ,190, 2060),
+            new ShooterTableEntry(190 ,205, 2150),
+            new ShooterTableEntry(205,   Double.POSITIVE_INFINITY, 2200)
     };
 
     /** The table row for this distance (cm). Outside every range it uses the nearest end row. */
@@ -157,13 +145,9 @@ public class Outtake implements Mechanism {
         return Commands.instant(this::begin).requiring(this, gateLock);
     }
 
-    /** Picks this distance's (cm) table row: sets its PIDF gains and spins the shooter to its RPM. */
+    /** Picks this distance's (cm) table row and spins the shooter to its RPM. */
     public Command prepareShot(double distanceCm) {
-        return instant(() -> {
-            ShooterTableEntry entry = entryForDistance(distanceCm);
-            setGains(entry.kP, entry.kI, entry.kD, entry.kF);
-            setTargetRpm(entry.rpm);
-        });
+        return instant(() -> setTargetRpm(entryForDistance(distanceCm).rpm));
     }
 
     /** Opens the shooter gate (GATE_SHOOT). */
@@ -195,10 +179,6 @@ public class Outtake implements Mechanism {
     // Runs every loop automatically (FearOfBot lists this mechanism).
     @Override
     public void periodic() {
-        shooterMotor.getVelocityConstants().setKP(gainP);
-        shooterMotor.getVelocityConstants().setKI(gainI);
-        shooterMotor.getVelocityConstants().setKD(gainD);
-        shooterMotor.getVelocityConstants().setKV(gainF); // NextFTC calls F "kV".
         addTelemetry(panels);
     }
 

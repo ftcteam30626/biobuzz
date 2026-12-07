@@ -1,8 +1,5 @@
 package org.firstinspires.ftc.teamcode.Mechanisms;
 
-import com.bylazar.telemetry.PanelsTelemetry;    // The one Panels manager shared by the whole robot.
-import com.bylazar.telemetry.TelemetryManager;   // The Panels object this mechanism adds its readout to.
-
 import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.commands.Commands;
 
@@ -30,7 +27,6 @@ import dev.nextftc.robot.Mechanism;                      // Marks this class as 
  *   - Colors are servo positions from the goBILDA data sheet (NextRGBIndicator.Color): off 0.0,
  *     red 0.277, green 0.5, blue 0.611. The light turns itself off for any signal below 1100 us.
  *     We do NOT change the servo's PWM range; the data sheet positions are for the default range.
- *   - periodic() publishes the light state and time left to Panels.
  */
 public class Light implements Mechanism {
 
@@ -54,8 +50,6 @@ public class Light implements Mechanism {
 
     // ---- Hardware ----
     private final NextRGBIndicator light = new NextRGBIndicator("light");
-
-    private final TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
 
     private Shown shown = Shown.NONE;
     private long noTagBlinkStartMs = 0;    // When the last blinkNoTag() started; 0 = never.
@@ -192,9 +186,5 @@ public class Light implements Mechanism {
     // Runs every loop automatically (FearOfBot lists this mechanism).
     @Override
     public void periodic() {
-        panels.addData("Light", shown.name());
-        panels.addData("Light no-tag blink", isNoTagBlinking());
-        panels.addData("Light PWM range (us)", light.getPwmRange().usPulseLower + " - " + light.getPwmRange().usPulseUpper);
-        panels.addData("Time left (s)", secondsLeft());
     }
 }
