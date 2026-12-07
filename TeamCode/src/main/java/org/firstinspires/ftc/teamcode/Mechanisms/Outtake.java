@@ -57,6 +57,12 @@ public class Outtake implements Mechanism {
     // The speed the shooter is commanded to hold right now. Not final: changeTargetRpm() moves it.
     private double targetRpm = TARGET_RPM;
 
+    // True while the shooter gate is commanded open (for the telemetry / match capture).
+    private boolean gateIsOpen = false;
+
+    /** True while the shooter gate is commanded open. */
+    public boolean gateIsOpen() { return gateIsOpen; }
+
     /** Applies the fixed PIDF gains above once, when the mechanism is created. */
     public Outtake() {
         setGains(kP, kI, kD, kF);
@@ -116,6 +122,7 @@ public class Outtake implements Mechanism {
      */
     private void begin() {
         shooterGateServo.setPosition(GATE_START);
+        gateIsOpen = false;
         targetRpm = TARGET_RPM;
         shooterMotor.setVelocitySetpoint(Units.getRpm(targetRpm));
     }
@@ -152,12 +159,18 @@ public class Outtake implements Mechanism {
 
     /** Opens the shooter gate (GATE_SHOOT). */
     public Command gateOpen() {
-        return Commands.instant(() -> shooterGateServo.setPosition(GATE_SHOOT)).requiring(gateLock);
+        return Commands.instant(() -> {
+            shooterGateServo.setPosition(GATE_SHOOT);
+            gateIsOpen = true;
+        }).requiring(gateLock);
     }
 
     /** Closes the shooter gate (GATE_START). */
     public Command gateClose() {
-        return Commands.instant(() -> shooterGateServo.setPosition(GATE_START)).requiring(gateLock);
+        return Commands.instant(() -> {
+            shooterGateServo.setPosition(GATE_START);
+            gateIsOpen = false;
+        }).requiring(gateLock);
     }
 
     /** Gate to GATE_SHOOT, wait GATE_OPEN_MS, then gate back to GATE_START. */
@@ -182,9 +195,12 @@ public class Outtake implements Mechanism {
         addTelemetry(panels);
     }
 
-    /** Shooter readouts (target and actual RPM) for Panels. */
+    /** Shooter readouts (target and actual RPM, error, gate) for Panels. All numbers so Panels can graph them. */
     private void addTelemetry(TelemetryManager panels) {
-        panels.addData("Shooter RPM", actualRpm());
+        double actual = actualRpm(); // Read once and reused (it used to be read twice).
+        panels.addData("Shooter RPM", actual);
         panels.addData("Target RPM", targetRpm());
+        panels.addData("RPM error", targetRpm() - actual);
+        panels.addData("Shooter gate open (1/0)", gateIsOpen ? 1 : 0);
     }
 }
