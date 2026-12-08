@@ -250,7 +250,7 @@ def main():
     else:
         p = pathlib.Path(args.source) if args.source else DEFAULT_DATA
         if p.is_dir():
-            files = sorted(p.glob("*_shots.csv"))
+            files = sorted(p.rglob("*_shots.csv"))
             if not files:
                 sys.exit(f"no *_shots.csv files in {p}")
         else:

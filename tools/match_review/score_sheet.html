@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Balls scored sheet</title>
+<style>
+@page{size:letter landscape;margin:0.4in;}
+*{box-sizing:border-box;}
+body{font-family:Arial,Helvetica,sans-serif;color:#000;margin:0;padding:0.2in;}
+h1{font-size:20px;margin:0 0 4px;}
+p{font-size:12px;margin:0 0 8px;}
+table{border-collapse:collapse;width:100%;table-layout:fixed;}
+th,td{border:1.5px solid #000;text-align:center;}
+th{background:#ddd;font-size:12px;padding:4px 0;}
+td{height:40px;}
+th.d,td.d{width:7%;}
+th.m,td.m{width:5%;}
+</style></head><body>
+<h1>Balls scored: driver coach sheet</h1>
+<p>One row per match. Write the number of balls that went in (0 to 4) in each Shot box, in the order shots are fired (same as the robot's "Shot #"). Leave a box blank if you did not see it.</p>
+<table id="t"></table>
+<script>
+var SHOTS=15,ROWS=15,h='<tr><th class="d">Driver</th><th class="d">Driver coach</th><th class="m">Match #</th>';
+for(var i=1;i<=SHOTS;i++)h+='<th>Shot '+i+'</th>';
+h+='</tr>';
+for(var r=0;r<ROWS;r++){h+='<tr><td class="d"></td><td class="d"></td><td class="m"></td>';for(var i=0;i<SHOTS;i++)h+='<td></td>';h+='</tr>';}
+document.getElementById('t').innerHTML=h;
+</script></body></html>
