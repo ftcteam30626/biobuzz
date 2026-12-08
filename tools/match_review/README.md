@@ -12,11 +12,13 @@ On the laptop, all match data lives in `MatchLogger\Data` (next to `TeamCode`).
 
 1. Before PLAY, put the robot on `MatchLogger.START_X_IN / START_Y_IN / START_HEADING_DEG` (back-left corner on field 0,0).
 2. Run the match, then let the OpMode stop so the files are closed.
-3. Copy the files to the laptop (needs `adb` on the PATH and the Control Hub connected):
+3. Copy the files to the laptop (needs `adb` on the PATH and the Control Hub connected). The easy way is one script that copies the files, removes them from the hub only once each is on the laptop with the same size, and builds the pages (add `-KeepOnHub` to leave them on the hub):
 
 ```powershell
-adb pull /sdcard/FIRST/MatchLogs D:\FTC\Software\biobuzz\MatchLogger\Data
+powershell -ExecutionPolicy Bypass -File tools\match_review\pull_and_build.ps1
 ```
+
+   If you do it by hand instead: `adb pull /sdcard/FIRST/MatchLogs/. D:\FTC\Software\biobuzz\MatchLogger\Data` (the `/.` matters), then step 4.
 
 4. Build the review pages (Python 3, no extra packages). With no argument it builds every match in `MatchLogger\Data`:
 
