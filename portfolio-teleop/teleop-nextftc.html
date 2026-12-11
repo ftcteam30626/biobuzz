@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fear of Bot #30626 · 12 · TeleOp</title>
+<style>
+  @page { size: 8.5in 11in; margin: 0; }
+  :root { --cream:#faf5e7; --tan:#f3e7cf; --maroon:#740a09; --gold:#d6a46b; --slate:#4a4949; --ink:#1f1e1e; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #d9d4c7; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 816px; height: 1056px; position: relative; overflow: hidden; background: var(--cream); padding: 34px 48px 0; margin: 0 auto; }
+  @media print { html, body { background: var(--cream); } .page { margin: 0; } }
+
+  .hdr { display: flex; align-items: center; height: 60px; position: relative; }
+  .num { width: 58px; height: 58px; background: var(--maroon); color: var(--gold); font: 900 38px/58px "Arial Black", Impact, Arial, sans-serif; text-align: center; border-radius: 3px; margin-right: 14px; }
+  .kick { font-size: 14px; letter-spacing: 4.5px; color: var(--slate); font-weight: 700; }
+  .ttl h1 { margin: 2px 0 0; font: 900 38px/1 "Arial Black", Impact, Arial, sans-serif; color: var(--maroon); letter-spacing: .5px; }
+  .logo { position: absolute; right: 0; top: 0; width: 54px; height: auto; }
+  .rule { position: relative; height: 5px; background: var(--gold); margin: 10px 0 12px; }
+  .rule::before { content: ""; position: absolute; left: 0; top: 0; height: 5px; width: 30%; background: var(--maroon); }
+
+  .sec { display: flex; align-items: center; gap: 10px; margin: 12px 0 6px; font-weight: 800; font-size: 17px; letter-spacing: 3.5px; color: var(--maroon); }
+  .sec .sq { width: 11px; height: 11px; background: var(--gold); display: inline-block; }
+  .pill { margin-left: auto; font-size: 10.5px; letter-spacing: 1.5px; color: var(--maroon); border: 1.5px solid var(--gold); border-radius: 999px; padding: 3px 12px; font-weight: 800; background: #fff8ea; }
+
+  .card { background: #fffdf6; border: 1.5px solid #e2cfa6; border-radius: 12px; overflow: hidden; }
+  .cardbar { background: var(--slate); color: #fff; font-weight: 800; letter-spacing: 3px; font-size: 12.5px; padding: 7px 16px; display: flex; align-items: center; }
+  .dots { margin-left: auto; display: flex; gap: 6px; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; background: #e9dcc1; display: block; }
+  .dots i:last-child { background: var(--gold); }
+
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; padding: 6px 16px 8px; }
+  .btn { display: grid; grid-template-columns: 30px 1fr; gap: 9px; align-items: start; padding: 4px 0; border-bottom: 1px dashed #dccaa3; }
+  .btn:nth-last-child(-n+2) { border-bottom: 0; }
+  .btn .b { width: 26px; height: 26px; border-radius: 50%; background: var(--maroon); color: var(--gold); font: 900 14px/26px "Arial Black", Arial, sans-serif; text-align: center; box-shadow: 0 0 0 2px var(--gold); }
+  .btn h3 { margin: 0; font: 900 14.5px/1.1 "Arial Black", Arial, sans-serif; letter-spacing: 1.2px; color: var(--maroon); }
+  .btn .hold { font-size: 10px; font-weight: 800; letter-spacing: 1px; color: var(--ink); background: var(--tan); padding: 1px 6px; border-radius: 3px; margin-left: 6px; vertical-align: 2px; }
+  .btn p { margin: 2px 0 0; font-size: 12px; line-height: 1.35; color: var(--slate); }
+  .btn.none .b { background: #d9cdb5; color: #fff; box-shadow: none; }
+  .btn.none h3 { color: #8a7d66; }
+  .timer { background: var(--maroon); color: #fff; padding: 7px 16px; font-size: 11px; letter-spacing: .8px; white-space: nowrap; font-weight: 700; }
+  .timer b { color: var(--gold); letter-spacing: 1px; }
+
+  .nf { padding: 6px 14px 7px 16px; font-size: 12px; line-height: 1.36; color: var(--ink); }
+  .nf li { margin: 2px 0; }
+  .nf li::marker { color: var(--maroon); font-weight: 900; }
+  .nf code { font-family: Menlo, Monaco, "Courier New", monospace; font-size: 11px; background: var(--tan); padding: 0 4px; border-radius: 3px; color: var(--maroon); }
+  .nf ul { margin: 0; padding-left: 16px; }
+
+  .imgs { display: flex; flex-direction: column; gap: 7px; }
+  .imgs img { display: block; width: 720px; height: auto; border-radius: 8px; }
+
+  .foot { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: #1f1e1e; color: #efe6d2; display: flex; align-items: center; justify-content: space-between; padding: 0 48px; font-size: 11.5px; letter-spacing: 2.5px; font-weight: 800; }
+  .foot b { color: var(--gold); letter-spacing: 1.5px; }
+</style>
+</head>
+<body>
+<section class="page">
+  <div class="hdr">
+    <div class="num">12</div>
+    <div class="ttl"><div class="kick">HOW THE ROBOT PLAYS</div><h1>TELEOP</h1></div>
+    <img class="logo" src="img/logo.png" alt="">
+  </div>
+  <div class="rule"></div>
+
+  <div class="card">
+    <div class="cardbar">WHAT EACH BUTTON DOES<span class="dots"><i></i><i></i><i></i></span></div>
+    <div class="btns">
+      <div class="btn"><span class="b">1</span><div><h3>LEFT TRIGGER<span class="hold">HOLD</span></h3><p>Aligns to the hive. The right stick is ignored.</p></div></div>
+      <div class="btn"><span class="b">2</span><div><h3>X BUTTON<span class="hold">PRESS</span></h3><p>Shoots one ball at the RPM for the hive distance.</p></div></div>
+      <div class="btn"><span class="b">3</span><div><h3>LEFT JOYSTICK</h3><p>Drives forward, backward and sideways.</p></div></div>
+      <div class="btn"><span class="b">4</span><div><h3>RIGHT JOYSTICK</h3><p>Turns the robot. Not used while the robot is aligning.</p></div></div>
+      <div class="btn"><span class="b">5</span><div><h3>D-PAD LEFT<span class="hold">HOLD</span></h3><p>Intake and transfer run backwards to clear a jam.</p></div></div>
+      <div class="btn none"><span class="b">–</span><div><h3>A · B · Y · RT</h3><p>Not used in the TeleOp code.</p></div></div>
+    </div>
+    <div class="timer">MATCH TIMER · <b>BLUE 2.5 MIN</b> · <b>RED 2 MIN</b> · LIGHT BLINKS BLUE IN THE LAST 10 S</div>
+  </div>
+
+  <div class="sec"><span class="sq"></span>WHAT WE USE: NEXTFTC<span class="pill">FRAMEWORK</span></div>
+  <div class="card">
+    <ul class="nf">
+      <li><b>NextOpMode + <code>@NextTeleop</code></b>: <code>BlueMechanismsTeleOp</code> extends <code>NextOpMode</code>.</li>
+      <li><b>NextRobot + Mechanism</b>: <code>FearOfBot</code> implements <code>NextRobot</code>; each subsystem is a <code>Mechanism</code>.</li>
+      <li><b>NextMotor / NextServo</b>: named hardware, e.g. <code>new NextMotor("ShooterMotor")</code>.</li>
+      <li><b>Commands</b>: <code>instant()</code> and <code>.schedule()</code> for one-off actions, <code>Commands.waitMs()</code> for timing.</li>
+    </ul>
+  </div>
+
+  <div class="imgs" style="margin-top:12px">
+    <img src="img/snip_build.png" alt="Code: mechanisms built with NextMotor and NextServo">
+    <img src="img/snip_run.png" alt="Code: commands built with instant and schedule">
+    <img src="img/snip_robot.png" alt="Code: FearOfBot implements NextRobot">
+  </div>
+
+  <div class="foot"><span>FEAR OF BOT · #30626 · ENGINEERING PORTFOLIO</span><b>12 / 16</b></div>
+</section>
+</body>
+</html>

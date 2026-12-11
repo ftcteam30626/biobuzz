@@ -33,6 +33,8 @@ public class ShooterRpmTestingTeleOp extends NextOpMode {
     private static final double TRIGGER_THRESHOLD = 0.5; // Trigger past this = pressed.
     private static final double RPM_STEP = 10;           // One D-pad press changes the shooter RPM by this much.
 
+    private static final Limelight.Alliance ALLIANCE = Limelight.Alliance.RED; // Limelight pipeline.
+
     private final FearOfBot robot;
 
     // Runs once when INIT is pressed. Buttons are hooked up to commands here.
@@ -40,7 +42,7 @@ public class ShooterRpmTestingTeleOp extends NextOpMode {
         super(robot);
         this.robot = robot;
 
-        robot.limelight.init(hardwareMap, Limelight.Alliance.RED); // Starts the Limelight on the RED pipeline (1).
+        robot.limelight.init(hardwareMap, ALLIANCE); // Starts the Limelight on the alliance's pipeline.
         robot.intake.init(hardwareMap);              // Battery voltage for the intake readout.
         robot.drivetrain.setDriverGamepad(gamepad1); // The sticks drive whenever no other command is using the drivetrain.
 
@@ -58,9 +60,12 @@ public class ShooterRpmTestingTeleOp extends NextOpMode {
     @Override
     public void start() {
         robot.drivetrain.init(hardwareMap);
-        robot.outtake.spinUp().schedule(); // Gate to rest, shooter to Outtake.TARGET_RPM.
+        robot.outtake.spinUp().schedule();  // Gate to rest, shooter to Outtake.TARGET_RPM.
         robot.intake.turnOn().schedule();
+        robot.intake.gateClose().schedule(); // Intake gate starts closed.
         robot.transfer.turnOn().schedule();
+        robot.light.startTimer().schedule(); // 2 minute timer; blinks blue in the last 10 s.
+        robot.light.indicate(robot.intake::currentAmps).schedule(); // Green when the intake is stuck on balls.
     }
 
     // Runs every loop while PLAY is active. Commands do the work, so this only sends telemetry.
@@ -78,5 +83,6 @@ public class ShooterRpmTestingTeleOp extends NextOpMode {
         robot.intake.stopNow();
         robot.transfer.stopNow();
         robot.limelight.stopNow();
+        robot.light.stopNow();
     }
 }
