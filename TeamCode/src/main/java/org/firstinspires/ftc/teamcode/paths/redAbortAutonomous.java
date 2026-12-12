@@ -10,7 +10,6 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-// NOTE: Pedro is not tuned yet and Constants.create() returns null, so this will not run until it is.
 @Autonomous(name = "Red Abort Autonomous", group = "Auto")
 public class redAbortAutonomous extends LinearOpMode {
     @Override

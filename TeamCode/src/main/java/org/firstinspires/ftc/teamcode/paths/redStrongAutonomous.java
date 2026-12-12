@@ -13,7 +13,6 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-// NOTE: Pedro is not tuned yet and Constants.create() returns null, so this will not run until it is.
 @Autonomous(name = "Red Strong Autonomous", group = "Auto")
 public class redStrongAutonomous extends LinearOpMode {
     @Override
