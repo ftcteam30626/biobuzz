@@ -32,7 +32,7 @@ public class Outtake implements Mechanism {
     public static double TARGET_RPM = 2000;   // Speed the shooter starts at (begin() resets to this).
     public static double MAX_RPM = 6000;      // Highest speed changeTargetRpm() allows. Bare motor top speed.
     public static double GATE_START = 0.6;    // Gate position at rest.
-    public static double GATE_SHOOT = 0.4;    // Gate position while shooting.
+    public static double GATE_SHOOT = 0.45;    // Gate position while shooting.
     public static long GATE_OPEN_MS = 1500;   // How long the gate stays at GATE_SHOOT.
     public static double RPM_TOLERANCE = 10;  // requestShot() opens the gate only when the shooter is within this many RPM of target.
     public static long ALIGN_WAIT_MS = 2000; // Safety cap: most a shot waits for aligned + at speed before the shooter gate opens anyway.

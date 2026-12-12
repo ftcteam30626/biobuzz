@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fear of Bot #30626 · 12 · TeleOp</title>
+<style>
+  @page { size: 8.5in 11in; margin: 0; }
+  :root {
+    --cream: #faf5e7;
+    --tan: #f3e7cf;
+    --maroon: #740a09;
+    --gold: #d6a46b;
+    --slate: #4a4949;
+    --ink: #1f1e1e;
+    --muted: #6b6661;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #d9d4c7; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  .page {
+    width: 816px; height: 1056px; position: relative; overflow: hidden;
+    background: var(--cream); padding: 40px 48px 0; margin: 0 auto 24px;
+  }
+  @media print { html, body { background: var(--cream); } .page { margin: 0; page-break-after: always; } .page:last-child { page-break-after: auto; } }
+
+  /* ---------- header (matches the other portfolio pages) ---------- */
+  .hdr { display: flex; align-items: center; height: 76px; position: relative; }
+  .num {
+    width: 60px; height: 60px; background: var(--maroon); color: var(--gold);
+    font: 900 40px/60px "Arial Black", Impact, Arial, sans-serif; text-align: center; border-radius: 3px; margin-right: 14px;
+  }
+  .kick { font-size: 15px; letter-spacing: 4.5px; color: var(--slate); font-weight: 700; }
+  .ttl h1 { margin: 2px 0 0; font: 900 40px/1 "Arial Black", Impact, Arial, sans-serif; color: var(--maroon); letter-spacing: .5px; }
+  .logo { position: absolute; right: 0; top: 0; width: 56px; height: auto; }
+  .rule { position: relative; height: 5px; background: var(--gold); margin: 10px 0 18px; }
+  .rule::before { content: ""; position: absolute; left: 0; top: 0; height: 5px; width: 30%; background: var(--maroon); }
+
+  /* ---------- section labels ---------- */
+  .sec { display: flex; align-items: center; gap: 10px; margin: 12px 0 7px; font-weight: 800; font-size: 19px; letter-spacing: 3.5px; color: var(--maroon); }
+  .sec .sq { width: 12px; height: 12px; background: var(--gold); display: inline-block; }
+  .pill { margin-left: auto; font-size: 11px; letter-spacing: 1.5px; color: var(--maroon); border: 1.5px solid var(--gold); border-radius: 999px; padding: 3px 12px; font-weight: 800; background: #fff8ea; }
+
+  /* ---------- cards ---------- */
+  .card { background: #fffdf6; border: 1.5px solid #e2cfa6; border-radius: 12px; overflow: hidden; }
+  .cardbar { background: var(--slate); color: #fff; font-weight: 800; letter-spacing: 3px; font-size: 14px; padding: 10px 16px; display: flex; align-items: center; }
+  .dots { margin-left: auto; display: flex; gap: 6px; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; background: #e9dcc1; display: block; }
+  .dots i:last-child { background: var(--gold); }
+
+  .map { display: grid; grid-template-columns: 276px 1fr; gap: 0; }
+  .pad-box { margin: 12px 14px 12px 14px; border: 2px dashed var(--maroon); border-radius: 10px; background: #f8eee1; position: relative; padding: 8px 0 0; }
+  .pad-box svg { display: block; width: 100%; height: auto; }
+  .legend { display: flex; gap: 16px; justify-content: center; font-size: 10px; font-weight: 800; letter-spacing: 1.5px; color: var(--ink); padding-bottom: 8px; }
+  .legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 5px; vertical-align: -1px; }
+  .legend .u::before { background: var(--maroon); }
+  .legend .n::before { background: #efe2c6; border: 1px solid #c9b48d; }
+
+  .cmds { list-style: none; margin: 0; padding: 12px 18px 10px 4px; }
+  .cmds li { display: grid; grid-template-columns: 34px 1fr; gap: 10px; padding: 5px 0; border-bottom: 1px dashed #dccaa3; align-items: center; }
+  .cmds li:last-child { border-bottom: 0; }
+  .cmds .b { width: 28px; height: 28px; border-radius: 50%; background: var(--maroon); color: var(--gold); font: 900 16px/28px "Arial Black", Arial, sans-serif; text-align: center; box-shadow: 0 0 0 2px var(--gold); }
+  .cmds h3 { margin: 0; font: 900 17px/1.1 "Arial Black", Arial, sans-serif; letter-spacing: 1.5px; color: var(--maroon); }
+  .cmds p { margin: 1px 0 0; font-size: 13.5px; font-style: italic; color: var(--slate); }
+
+  .timer { background: var(--maroon); color: #fff; display: flex; align-items: center; gap: 12px; padding: 9px 16px; font-size: 11.5px; letter-spacing: .8px; white-space: nowrap; font-weight: 700; }
+  .timer b { color: var(--gold); letter-spacing: 1.2px; }
+
+  /* ---------- shot steps ---------- */
+  .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .step { background: #fffdf6; border: 1.5px solid #e2cfa6; border-radius: 10px; padding: 8px 10px 8px; position: relative; }
+  .step .chip { display: inline-block; background: var(--maroon); color: var(--gold); font: 900 13px/1 "Arial Black", Arial, sans-serif; padding: 5px 7px; border-radius: 4px; }
+  .step .t { display: block; margin-top: 7px; font-weight: 900; font-size: 12.5px; letter-spacing: 1px; color: var(--maroon); }
+  .step .d { display: block; margin-top: 4px; font-size: 11px; line-height: 1.35; color: var(--slate); }
+  .step .s { display: inline-block; margin-top: 5px; font-size: 10px; font-weight: 800; letter-spacing: 1px; color: var(--ink); background: var(--tan); padding: 2px 6px; border-radius: 3px; }
+  .step.hot { background: var(--maroon); border-color: var(--maroon); }
+  .step.hot .t { color: #fff; } .step.hot .d { color: #f5dcc0; } .step.hot .chip { background: var(--gold); color: var(--maroon); } .step.hot .s { background: #fff; }
+
+  /* ---------- subsystem table ---------- */
+  table { width: 100%; border-collapse: collapse; background: #fffdf6; border: 1.5px solid #e2cfa6; border-radius: 10px; overflow: hidden; font-size: 12px; }
+  thead th { background: var(--slate); color: #fff; text-align: left; font-size: 11px; letter-spacing: 1.5px; padding: 9px 10px; font-weight: 800; }
+  tbody td { padding: 6px 10px; border-top: 1px solid #ead9b5; vertical-align: middle; color: var(--ink); }
+  tbody tr:nth-child(even) td { background: #f7edd9; }
+  .sub { font-weight: 900; color: var(--maroon); font-size: 13px; letter-spacing: .3px; }
+  .hw span { display: inline-block; font-family: Menlo, Monaco, "Courier New", monospace; font-size: 10.5px; background: var(--tan); border: 1px solid #d6bf93; border-radius: 4px; padding: 2px 6px; margin: 1px 3px 1px 0; }
+  .li { list-style: none; margin: 0; padding: 0; }
+  .li li { position: relative; padding-left: 12px; margin: 2px 0; font-style: italic; color: var(--slate); }
+  .li li::before { content: ""; position: absolute; left: 0; top: 6px; width: 6px; height: 6px; background: var(--maroon); }
+  .ctl { display: inline-block; background: var(--maroon); color: #fff; font-weight: 900; font-size: 10.5px; letter-spacing: 1.2px; padding: 3px 8px; border-radius: 3px; }
+  .ctl.g { color: var(--gold); }
+  .none { font-style: italic; color: var(--muted); }
+
+  /* ---------- code pages ---------- */
+  .intro { font-size: 13.5px; line-height: 1.45; color: var(--slate); margin: 6px 0 6px; }
+  .code-card { margin-top: 12px; }
+  .code-card .label { display: flex; align-items: center; gap: 10px; padding: 10px 14px 0; }
+  .code-card .label .c { background: var(--maroon); color: var(--gold); font: 900 12px/1 "Arial Black", Arial, sans-serif; padding: 5px 8px; border-radius: 3px; letter-spacing: .5px; }
+  .code-card .label .k { font-weight: 900; font-size: 15px; letter-spacing: 2px; color: var(--maroon); }
+  .code-card .label .k em { font-style: normal; color: var(--slate); font-weight: 700; letter-spacing: 1px; font-size: 12px; margin-left: 6px; }
+  .code-card img { display: block; width: 680px; height: auto; margin: 10px 14px 0; border-radius: 8px; box-shadow: 0 1px 0 #00000022; }
+  .code-card ul { margin: 10px 14px 12px 0; padding: 0 0 0 36px; font-size: 13px; line-height: 1.45; color: var(--ink); }
+  .code-card li { margin: 3px 0; }
+  .code-card li::marker { color: var(--maroon); font-weight: 900; }
+  .code-card code { font-family: Menlo, Monaco, "Courier New", monospace; font-size: 12px; background: var(--tan); padding: 1px 4px; border-radius: 3px; color: var(--maroon); }
+
+  /* ---------- footer (same band as the other pages) ---------- */
+  .foot { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: #1f1e1e; color: #efe6d2; display: flex; align-items: center; justify-content: space-between; padding: 0 48px; font-size: 11.5px; letter-spacing: 2.5px; font-weight: 800; }
+  .foot b { color: var(--gold); letter-spacing: 1.5px; }
+</style>
+</head>
+<body>
+
+<!-- ============ PAGE 12 · TELEOP OVERVIEW ============ -->
+<section class="page">
+  <div class="hdr">
+    <div class="num">12</div>
+    <div class="ttl">
+      <div class="kick">HOW THE ROBOT PLAYS</div>
+      <h1>TELEOP</h1>
+    </div>
+    <img class="logo" src="img/logo.png" alt="">
+  </div>
+  <div class="rule"></div>
+
+  <div class="card">
+    <div class="cardbar">TELEOP · GAMEPAD MAP<span class="dots"><i></i><i></i><i></i></span></div>
+    <div class="map">
+      <div class="pad-box">
+        <svg viewBox="0 0 300 250" xmlns="http://www.w3.org/2000/svg">
+          <!-- controller body -->
+          <path d="M72 70 Q150 52 228 70 Q272 76 282 128 Q292 206 254 218 Q228 222 216 188 Q206 160 190 160 L110 160 Q94 160 84 188 Q72 222 46 218 Q8 206 18 128 Q28 76 72 70 Z"
+                fill="#fff" stroke="#4a4949" stroke-width="3"/>
+          <!-- LT (used) and RT (not used) -->
+          <rect x="66" y="34" width="72" height="26" rx="7" fill="#740a09"/>
+          <text x="102" y="52" text-anchor="middle" font-size="13" font-weight="900" fill="#d6a46b" font-family="Arial">LT</text>
+          <rect x="176" y="34" width="72" height="26" rx="7" fill="#efe2c6" stroke="#c9b48d"/>
+          <text x="212" y="52" text-anchor="middle" font-size="13" font-weight="900" fill="#9a8b73" font-family="Arial">RT</text>
+          <!-- face buttons: X used, Y/A/B not used -->
+          <circle cx="238" cy="92" r="11" fill="#efe2c6" stroke="#c9b48d"/><text x="238" y="96.5" text-anchor="middle" font-size="11" font-weight="900" fill="#9a8b73" font-family="Arial">Y</text>
+          <circle cx="222" cy="112" r="12" fill="#740a09"/><text x="222" y="116.5" text-anchor="middle" font-size="12" font-weight="900" fill="#d6a46b" font-family="Arial">X</text>
+          <circle cx="254" cy="112" r="11" fill="#efe2c6" stroke="#c9b48d"/><text x="254" y="116.5" text-anchor="middle" font-size="11" font-weight="900" fill="#9a8b73" font-family="Arial">B</text>
+          <circle cx="238" cy="132" r="11" fill="#efe2c6" stroke="#c9b48d"/><text x="238" y="136.5" text-anchor="middle" font-size="11" font-weight="900" fill="#9a8b73" font-family="Arial">A</text>
+          <!-- D-pad: left arm used -->
+          <rect x="52" y="122" width="20" height="16" rx="3" fill="#740a09"/>
+          <rect x="72" y="118" width="16" height="24" rx="2" fill="#efe2c6" stroke="#c9b48d"/>
+          <rect x="88" y="122" width="16" height="16" rx="2" fill="#efe2c6" stroke="#c9b48d"/>
+          <!-- sticks: left (drive) used, right (turn) used -->
+          <circle cx="104" cy="104" r="20" fill="none" stroke="#d6a46b" stroke-width="3"/>
+          <circle cx="104" cy="104" r="14" fill="#740a09"/><text x="104" y="109" text-anchor="middle" font-size="14" font-weight="900" fill="#d6a46b" font-family="Arial">L</text>
+          <circle cx="186" cy="162" r="22" fill="none" stroke="#d6a46b" stroke-width="3"/>
+          <circle cx="186" cy="162" r="16" fill="#740a09"/><text x="186" y="167.5" text-anchor="middle" font-size="16" font-weight="900" fill="#d6a46b" font-family="Arial">R</text>
+          <!-- callouts 1-5 -->
+          <g font-family="Arial" font-weight="900" font-size="12" text-anchor="middle">
+            <circle cx="46" cy="30" r="10" fill="#d6a46b" stroke="#740a09" stroke-width="1.5"/><text x="46" y="34.5" fill="#740a09">1</text>
+            <circle cx="204" cy="90" r="10" fill="#d6a46b" stroke="#740a09" stroke-width="1.5"/><text x="204" y="94.5" fill="#740a09">2</text>
+            <circle cx="56" cy="82" r="10" fill="#d6a46b" stroke="#740a09" stroke-width="1.5"/><text x="56" y="86.5" fill="#740a09">3</text>
+            <circle cx="222" cy="186" r="10" fill="#d6a46b" stroke="#740a09" stroke-width="1.5"/><text x="222" y="190.5" fill="#740a09">4</text>
+            <circle cx="34" cy="146" r="10" fill="#d6a46b" stroke="#740a09" stroke-width="1.5"/><text x="34" y="150.5" fill="#740a09">5</text>
+          </g>
+        </svg>
+        <div class="legend"><span class="u">USED</span><span class="n">NOT USED</span></div>
+      </div>
+
+      <ol class="cmds">
+        <li><span class="b">1</span><div><h3>LEFT TRIGGER</h3><p>Hold to align to the hive (right stick is ignored)</p></div></li>
+        <li><span class="b">2</span><div><h3>X BUTTON</h3><p>Press to shoot once, at the RPM for the hive distance</p></div></li>
+        <li><span class="b">3</span><div><h3>LEFT JOYSTICK</h3><p>Drives the robot (forward and strafe)</p></div></li>
+        <li><span class="b">4</span><div><h3>RIGHT JOYSTICK</h3><p>Turns the robot when not aligning</p></div></li>
+        <li><span class="b">5</span><div><h3>D-PAD LEFT</h3><p>Hold to flush: intake and transfer run backwards</p></div></li>
+      </ol>
+    </div>
+    <div class="timer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d6a46b" stroke-width="2.2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>
+      MATCH TIMER · <b>BLUE 2.5 MIN</b> · <b>RED 2 MIN</b> · LIGHT BLINKS IN THE LAST 10 S
+    </div>
+  </div>
+
+  <div class="sec"><span class="sq"></span>ONE SHOT, START TO FINISH<span class="pill">5 STEPS</span></div>
+  <div class="steps">
+    <div class="step">
+      <span class="chip">1</span><span class="t">ALIGN</span>
+      <span class="d">Intake gate opens. Robot turns to the hive for 2 seconds.</span>
+      <span class="s">2.0 s</span>
+    </div>
+    <div class="step">
+      <span class="chip">2</span><span class="t">SPIN UP</span>
+      <span class="d">Shooter moves to the RPM from the distance table.</span>
+      <span class="s">TABLE RPM</span>
+    </div>
+    <div class="step">
+      <span class="chip">3</span><span class="t">GATE OPENS</span>
+      <span class="d">Shooter gate opens once RPM is within 10 of target, or after 1.5 s.</span>
+      <span class="s">±10 RPM</span>
+    </div>
+    <div class="step hot">
+      <span class="chip">4</span><span class="t">FIRE</span>
+      <span class="d">Shooter gate stays open while the ball leaves.</span>
+      <span class="s">1.5 s</span>
+    </div>
+    <div class="step">
+      <span class="chip">5</span><span class="t">RESET</span>
+      <span class="d">Intake gate closes first, then the shooter gate closes.</span>
+      <span class="s">FIXED ORDER</span>
+    </div>
+  </div>
+
+  <div class="sec"><span class="sq"></span>NEXTFTC SUBSYSTEMS<span class="pill">5 SUBSYSTEMS</span></div>
+  <table>
+    <thead>
+      <tr><th style="width:17%">SUBSYSTEM</th><th style="width:25%">HARDWARE</th><th style="width:36%">HOW WE BUILT IT IN NEXTFTC</th><th>CONTROLLED BY</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="sub">Intake</td>
+        <td class="hw"><span>IntakeMotor</span><span>intakeGateServo</span></td>
+        <td><ul class="li"><li>Full-power intake motor</li><li>Gate opens at the start of a shot</li></ul></td>
+        <td><span class="ctl">X BUTTON</span><br><span style="font-size:11px;color:#6b6661;font-style:italic">Gate, automatic</span></td>
+      </tr>
+      <tr>
+        <td class="sub">Outtake</td>
+        <td class="hw"><span>ShooterMotor</span><span>shooterGateServo</span></td>
+        <td><ul class="li"><li>RPM from hive distance table</li><li>Gate opens at speed, then closes</li></ul></td>
+        <td><span class="ctl">X BUTTON</span><br><span style="font-size:11px;color:#6b6661;font-style:italic">Shoot</span></td>
+      </tr>
+      <tr>
+        <td class="sub">Limelight</td>
+        <td class="hw"><span>limelight</span></td>
+        <td><ul class="li"><li>Hive distance (cm) for the RPM table</li><li>Bearing for the align turn</li></ul></td>
+        <td><span class="ctl">LEFT TRIGGER</span><br><span style="font-size:11px;color:#6b6661;font-style:italic">Align</span></td>
+      </tr>
+      <tr>
+        <td class="sub">Transfer</td>
+        <td class="hw"><span>TransferMotor</span></td>
+        <td><ul class="li"><li>Runs at 75% power</li><li>Reverses while flushing</li></ul></td>
+        <td><span class="ctl">D-PAD LEFT</span><br><span style="font-size:11px;color:#6b6661;font-style:italic">Flush (hold)</span></td>
+      </tr>
+      <tr>
+        <td class="sub">Drivetrain</td>
+        <td class="hw"><span>leftFront</span><span>rightFront</span><span>leftBack</span><span>rightBack</span></td>
+        <td><ul class="li"><li>Drives from the sticks</li><li>Turn is taken over while aligning</li></ul></td>
+        <td><span class="ctl">L + R STICKS</span><br><span style="font-size:11px;color:#6b6661;font-style:italic">Drive</span></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="foot"><span>FEAR OF BOT · #30626 · ENGINEERING PORTFOLIO</span><b>12 / 16</b></div>
+</section>
+
+<!-- ============ PAGE 13 · CODE: HOW THE COMMANDS RUN (1 of 2) ============ -->
+<section class="page">
+  <div class="hdr">
+    <div class="num">12</div>
+    <div class="ttl">
+      <div class="kick">HOW THE ROBOT PLAYS · CODE</div>
+      <h1>COMMAND CODE</h1>
+    </div>
+    <img class="logo" src="img/logo.png" alt="">
+  </div>
+  <div class="rule"></div>
+
+  <p class="intro">Every button is one command in <code>BlueMechanismsTeleOp.java</code>. The OpMode checks the controller once per loop
+  inside <code>periodic()</code>, then calls the mechanism that does the work. The snippets below are copied from the repo, with the real line numbers.</p>
+
+  <div class="card code-card">
+    <div class="label"><span class="c">COMMAND 2</span><span class="k">X BUTTON → SHOOT<em>BlueMechanismsTeleOp.java · lines 72–77</em></span></div>
+    <img src="img/snip_shoot.png" alt="Code: X button starts a shot">
+    <ul>
+      <li>One press = one shot. <code>lastX</code> stops the shot from repeating while the button is held.</li>
+      <li>The distance comes from the last hive reading, so a shot still works if the tag drops out of view.</li>
+      <li>If no hive tag has been seen yet, X does nothing.</li>
+    </ul>
+  </div>
+
+  <div class="card code-card">
+    <div class="label"><span class="c">COMMAND 1</span><span class="k">LEFT TRIGGER → ALIGN<em>BlueMechanismsTeleOp.java · lines 67–70</em></span></div>
+    <img src="img/snip_align.png" alt="Code: left trigger aligns the robot">
+    <ul>
+      <li>Holding LT, or the 2 seconds after X, switches the robot into aligning mode.</li>
+      <li>While aligning, the right stick is ignored. The turn comes from the hive bearing (<code>Limelight.turnPower</code>).</li>
+    </ul>
+  </div>
+
+  <div class="card code-card">
+    <div class="label"><span class="c">COMMAND 5</span><span class="k">D-PAD LEFT → FLUSH<em>BlueMechanismsTeleOp.java · lines 93–94</em></span></div>
+    <img src="img/snip_flush.png" alt="Code: D-pad left flushes the intake and transfer">
+    <ul>
+      <li>Hold to clear a jam. The intake and transfer both run backwards, and return to normal on release.</li>
+    </ul>
+  </div>
+
+  <div class="foot"><span>FEAR OF BOT · #30626 · ENGINEERING PORTFOLIO</span><b>12 / 16</b></div>
+</section>
+
+<!-- ============ PAGE 14 · CODE: SHOT ORDER AND RPM (2 of 2) ============ -->
+<section class="page">
+  <div class="hdr">
+    <div class="num">12</div>
+    <div class="ttl">
+      <div class="kick">HOW THE ROBOT PLAYS · CODE</div>
+      <h1>SHOT ORDER &amp; RPM</h1>
+    </div>
+    <img class="logo" src="img/logo.png" alt="">
+  </div>
+  <div class="rule"></div>
+
+  <div class="card code-card">
+    <div class="label"><span class="c">SHOT</span><span class="k">GATE ORDER<em>BlueMechanismsTeleOp.java · lines 79–88</em></span></div>
+    <img src="img/snip_gates.png" alt="Code: intake and shooter gate order">
+    <ul>
+      <li>The intake gate opens on the first loop a shot is active (<code>shotActive &amp;&amp; !lastShotActive</code>).</li>
+      <li>When the shot's firing window ends, the intake closes first, then <code>endShot()</code> closes the shooter gate.</li>
+      <li>The light is turned off until the shooter is back at its target RPM.</li>
+    </ul>
+  </div>
+
+  <div class="card code-card">
+    <div class="label"><span class="c">TABLE</span><span class="k">HIVE DISTANCE → RPM<em>Outtake.java · lines 94–120</em></span></div>
+    <img src="img/snip_rpm.png" alt="Code: distance to RPM table">
+    <ul>
+      <li>Each row covers a range of hive distance in cm and sets one shooter RPM, from 1920 to 2220 RPM.</li>
+      <li><code>entryForDistance()</code> finds the row. Distances outside the table use the nearest end row.</li>
+      <li>The ALIGN, SPIN UP and FIRE timing values live at the top of <code>Outtake.java</code>, so we can tune them without touching the sequence.</li>
+    </ul>
+  </div>
+
+  <div class="foot"><span>FEAR OF BOT · #30626 · ENGINEERING PORTFOLIO</span><b>12 / 16</b></div>
+</section>
+
+</body>
+</html>
