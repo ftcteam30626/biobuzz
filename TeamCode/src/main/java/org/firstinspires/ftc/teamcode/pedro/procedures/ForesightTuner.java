@@ -24,6 +24,9 @@ public class ForesightTuner extends Procedure {
     Function<HardwareMap, Localizer> localizerFunction;
     Function<HardwareMap, Drivetrain> drivetrainFunction;
 
+    /** A measured heading kP above this is treated as a failed fit. Earlier fits gave 209 and 330. */
+    private static final double MAX_PLAUSIBLE_HEADING_KP = 50.0;
+
     public ForesightTuner(Function<HardwareMap, Localizer> localizerFunction, Function<HardwareMap, Drivetrain> drivetrainFunction) {
         super("Foresight Tuner", "A procedure for tuning the Foresight Algorithm.");
         this.localizerFunction = localizerFunction;
@@ -32,26 +35,70 @@ public class ForesightTuner extends Procedure {
 
     @Override
     public void run() throws InterruptedException {
-        Inputs distanceInput = inputs("Distance", "The distance to drive in inches for the Max Achievable Forward and Strafe Identifiers");
-        Inputs.Field<Double> distance = distanceInput.d("Distance").withDefault(48.0);
-        awaitInputs(distanceInput);
+        Inputs modeInput = inputs("Velocity and deceleration steps",
+                "Enter 1 to measure the max velocities and decelerations. Enter 0 to type in values you already trust and skip those four steps.");
+        Inputs.Field<Double> measureSteps = modeInput.d("Measure (1) or type values in (0)").withDefault(1.0);
+        awaitInputs(modeInput);
 
-        double forwardVelocity = step(new ForwardVelocity(localizerFunction, drivetrainFunction, distance.get()));
-        report("Live: Max Forward Velocity (in/s)", forwardVelocity);
-        double strafeVelocity = step(new StrafeVelocity(localizerFunction, drivetrainFunction, distance.get()));
-        report("Live: Max Strafe Velocity (in/s)", strafeVelocity);
+        double forwardVelocity;
+        double strafeVelocity;
+        double forwardDeceleration;
+        double strafeDeceleration;
 
-        Inputs velocityInput = inputs("Velocity", "The velocity to drive to in inches for the Max Achievable Forward and Strafe Deceleration Identifiers");
-        Inputs.Field<Double> velocity = velocityInput.d("Velocity").withDefault(30.0);
-        awaitInputs(velocityInput);
+        if (measureSteps.get() < 0.5) {
+            Inputs valuesInput = inputs("Values",
+                    "Max velocities in inches per second and decelerations in inches per second squared, from earlier measurements. The defaults are from your recent runs.");
+            Inputs.Field<Double> forwardVelocityInput = valuesInput.d("Max forward velocity (in/s)").withDefault(63.0);
+            Inputs.Field<Double> strafeVelocityInput = valuesInput.d("Max strafe velocity (in/s)").withDefault(61.0);
+            Inputs.Field<Double> forwardDecelerationInput = valuesInput.d("Forward deceleration (in/s^2)").withDefault(57.5);
+            Inputs.Field<Double> strafeDecelerationInput = valuesInput.d("Strafe deceleration (in/s^2)").withDefault(580.0);
+            awaitInputs(valuesInput);
+            forwardVelocity = measured("Entered value", "the max forward velocity", forwardVelocityInput.get(), true);
+            strafeVelocity = measured("Entered value", "the max strafe velocity", strafeVelocityInput.get(), true);
+            forwardDeceleration = measured("Entered value", "the forward deceleration", forwardDecelerationInput.get(), true);
+            strafeDeceleration = measured("Entered value", "the strafe deceleration", strafeDecelerationInput.get(), true);
+        } else {
+            Inputs distanceInput = inputs("Distance", "The distance to drive in inches for the Max Achievable Forward and Strafe Identifiers");
+            Inputs.Field<Double> distance = distanceInput.d("Distance").withDefault(48.0);
+            awaitInputs(distanceInput);
 
-        double forwardDeceleration = step(new ForwardDeceleration(localizerFunction, drivetrainFunction, velocity.get()));
-        report("Live: Forward Deceleration (in/s^2)", forwardDeceleration);
-        double strafeDeceleration = step(new StrafeDeceleration(localizerFunction, drivetrainFunction, velocity.get()));
-        report("Live: Strafe Deceleration (in/s^2)", strafeDeceleration);
+            forwardVelocity = step(new ForwardVelocity(localizerFunction, drivetrainFunction, distance.get()));
+            report("Live: Max Forward Velocity (in/s)", forwardVelocity);
+            strafeVelocity = step(new StrafeVelocity(localizerFunction, drivetrainFunction, distance.get()));
+            report("Live: Max Strafe Velocity (in/s)", strafeVelocity);
+
+            Inputs velocityInput = inputs("Velocity", "The velocity to drive to in inches for the Max Achievable Forward and Strafe Deceleration Identifiers");
+            Inputs.Field<Double> velocity = velocityInput.d("Velocity").withDefault(45.0);
+            awaitInputs(velocityInput);
+
+            forwardDeceleration = step(new ForwardDeceleration(localizerFunction, drivetrainFunction, velocity.get()));
+            report("Live: Forward Deceleration (in/s^2)", forwardDeceleration);
+            strafeDeceleration = step(new StrafeDeceleration(localizerFunction, drivetrainFunction, velocity.get()));
+            report("Live: Strafe Deceleration (in/s^2)", strafeDeceleration);
+        }
 
         List<Double> headingBraking = step(new HeadingBraking(localizerFunction, drivetrainFunction));
-        double heading = step(new HeadingTuner(localizerFunction, drivetrainFunction));
+        double heading;
+        String headingProblem = null;
+        try {
+            heading = runOpMode(new HeadingTuner(localizerFunction, drivetrainFunction));
+            if (!Double.isFinite(heading) || heading <= 0 || heading > MAX_PLAUSIBLE_HEADING_KP) {
+                headingProblem = String.format(Locale.US, "The Heading Tuner measured %.3f, which is not a usable heading kP.", heading);
+            }
+        } catch (RuntimeException e) {
+            heading = Double.NaN;
+            headingProblem = "The Heading Tuner failed: " + e.getMessage();
+        }
+        if (headingProblem != null) {
+            // The curve fit can fail or give a huge value when the robot reaches its turn speed almost
+            // instantly. Ask for a heading kP instead of stopping the whole tuner. To pick one, use
+            // tau * 18.25^2 / K from the Heading Only Tuner's values, then check it with the Hold Test.
+            Inputs headingFallbackInput = inputs("Heading kP", headingProblem
+                    + " Enter the heading kP to use. Around 5 is a reasonable starting point; lower it if the robot oscillates, raise it if it turns sluggishly.");
+            Inputs.Field<Double> headingFallback = headingFallbackInput.d("Heading kP").withDefault(5.0);
+            awaitInputs(headingFallbackInput);
+            heading = headingFallback.get();
+        }
 
         heading = measured("Heading Tuner", "heading kP", heading, true);
         double headingLinear = measured("Heading Braking", "the linear coefficient", headingBraking.get(0), false);
@@ -336,16 +383,21 @@ class ForwardDeceleration extends TuningOpMode<Double> {
         drivetrain.drive(power, false);
 
         int overCount = 0;
+        double overSum = 0;
+        double startSpeed = 0;
+        long startNano = 0;
         while (!stopping) {
             localizer.update();
             double currentVelocity = localizer.twist().toVector2D().x();
-            overCount = Math.abs(currentVelocity) > velocity ? overCount + 1 : 0;
+            boolean over = Math.abs(currentVelocity) > velocity;
+            overCount = over ? overCount + 1 : 0;
+            overSum = over ? overSum + Math.abs(currentVelocity) : 0;
             telemetry.addData("Forward velocity (in/s)", currentVelocity);
             telemetry.addData("Target (in/s)", velocity);
             telemetry.update();
             if (overCount >= 5) {
-                previousVelocity = currentVelocity;
-                previousTimeNano = System.nanoTime();
+                startSpeed = overSum / overCount;
+                startNano = System.nanoTime();
 
                 stopping = true;
                 drivetrain.stop(false);
@@ -354,43 +406,10 @@ class ForwardDeceleration extends TuningOpMode<Double> {
             }
         }
 
-        boolean end = false;
-
-        while (!end) {
-            localizer.update();
-            drivetrain.stop(false);
-            double currentVelocity = localizer.twist().toVector2D().x();
-            long currentTimeNano = System.nanoTime();
-            double dt = (currentTimeNano - previousTimeNano) / 1e9;
-
-            if (dt > 0) {
-                double acceleration = (currentVelocity - previousVelocity) / dt;
-                accelerations.add(acceleration);
-            }
-
-            previousVelocity = currentVelocity;
-            previousTimeNano = currentTimeNano;
-
-            if (Math.abs(currentVelocity) <= 1) {
-                end = true;
-            }
-        }
-
+        // One number for the whole stop (speed lost / time taken) instead of an average of per-loop values.
+        double deceleration = CoastDown.measure(localizer, drivetrain, true, startSpeed, startNano, this::isStopRequested);
         drivetrain.stop(false);
-
-        double average = 0;
-
-        for (double acceleration : accelerations) {
-            average += acceleration;
-        }
-
-        if (accelerations.isEmpty()) {
-            return 0.0;
-        }
-
-        average /= accelerations.size();
-
-        return Math.abs(average);
+        return deceleration;
     }
 }
 
@@ -435,18 +454,24 @@ class StrafeDeceleration extends TuningOpMode<Double> {
         drivetrain.drive(power, false);
 
         // Require several readings in a row above the target so a single Pinpoint spike
-        // at the start cannot end the step early.
+        // at the start cannot end the step early. The speed at the moment power is cut is the
+        // average of those readings.
         int overCount = 0;
+        double overSum = 0;
+        double startSpeed = 0;
+        long startNano = 0;
         while (!stopping) {
             localizer.update();
             double currentVelocity = localizer.twist().toVector2D().y();
-            overCount = Math.abs(currentVelocity) > velocity ? overCount + 1 : 0;
+            boolean over = Math.abs(currentVelocity) > velocity;
+            overCount = over ? overCount + 1 : 0;
+            overSum = over ? overSum + Math.abs(currentVelocity) : 0;
             telemetry.addData("Strafe velocity (in/s)", currentVelocity);
             telemetry.addData("Target (in/s)", velocity);
             telemetry.update();
             if (overCount >= 5) {
-                previousVelocity = currentVelocity;
-                previousTimeNano = System.nanoTime();
+                startSpeed = overSum / overCount;
+                startNano = System.nanoTime();
 
                 stopping = true;
                 drivetrain.stop(false);
@@ -455,43 +480,10 @@ class StrafeDeceleration extends TuningOpMode<Double> {
             }
         }
 
-        boolean end = false;
-
-        while (!end) {
-            drivetrain.stop(false);
-            localizer.update();
-            double currentVelocity = localizer.twist().toVector2D().y();
-            long currentTimeNano = System.nanoTime();
-            double dt = (currentTimeNano - previousTimeNano) / 1e9;
-
-            if (dt > 0) {
-                double acceleration = (currentVelocity - previousVelocity) / dt;
-                accelerations.add(acceleration);
-            }
-
-            previousVelocity = currentVelocity;
-            previousTimeNano = currentTimeNano;
-
-            if (Math.abs(currentVelocity) <= 1) {
-                end = true;
-            }
-        }
-
+        // One number for the whole stop (speed lost / time taken) instead of an average of per-loop values.
+        double deceleration = CoastDown.measure(localizer, drivetrain, false, startSpeed, startNano, this::isStopRequested);
         drivetrain.stop(false);
-
-        double average = 0;
-
-        for (double acceleration : accelerations) {
-            average += acceleration;
-        }
-
-        if (accelerations.isEmpty()) {
-            return 0.0;
-        }
-
-        average /= accelerations.size();
-
-        return Math.abs(average);
+        return deceleration;
     }
 }
 
@@ -647,6 +639,11 @@ class HeadingTuner extends TuningOpMode<Double> {
     private static final double POWER = 0.4;
     private static final double RUNTIME = 1.2;
     private static final int SAMPLES = 15;
+    /**
+     * The Pinpoint's raw turn speed is noisy (single readings several times too high), which wrecked the
+     * curve fit. The turn speed is worked out from how much the heading changed over this many seconds.
+     */
+    private static final double SMOOTHING_WINDOW = 0.05;
     public static double ALPHA = 18.25;
 
     private double tau;
@@ -656,6 +653,10 @@ class HeadingTuner extends TuningOpMode<Double> {
     private double vMax = 0;
     private final List<Double> times = new ArrayList<>();
     private final List<Double> velocities = new ArrayList<>();
+    private final List<Double> headingTimes = new ArrayList<>();
+    private final List<Double> cumulativeHeadings = new ArrayList<>();
+    private double previousHeading = 0.0;
+    private double cumulativeHeading = 0.0;
     private final ElapsedTime timer = new ElapsedTime();
     private boolean done = false;
     private double lastTime = 0.0;
@@ -676,6 +677,9 @@ class HeadingTuner extends TuningOpMode<Double> {
 
         times.clear();
         velocities.clear();
+        headingTimes.clear();
+        cumulativeHeadings.clear();
+        cumulativeHeading = 0.0;
         done = false;
         vMax = 0;
         lastTime = 0.0;
@@ -684,6 +688,7 @@ class HeadingTuner extends TuningOpMode<Double> {
         waitForStart();
         localizer.setPose(Pose.zero());
         localizer.update();
+        previousHeading = localizer.pose().heading();
         timer.reset();
         lastTime = timer.seconds();
         drivetrain.drive(new DrivePowers(0.0, 0.0, POWER), false);
@@ -699,7 +704,21 @@ class HeadingTuner extends TuningOpMode<Double> {
             if (!done) {
                 times.add(timer.seconds());
 
-                double turnVel = Math.abs(localizer.velocity().omega);
+                // Turn speed from the heading change over the last SMOOTHING_WINDOW seconds, instead of the
+                // noisy raw omega. Until half a window of data exists the speed is taken as 0, which the
+                // curve fit ignores.
+                double heading = localizer.pose().heading();
+                cumulativeHeading += Angle.normalizeSigned(heading - previousHeading);
+                previousHeading = heading;
+                headingTimes.add(now);
+                cumulativeHeadings.add(cumulativeHeading);
+
+                int back = headingTimes.size() - 1;
+                while (back > 0 && now - headingTimes.get(back) < SMOOTHING_WINDOW) back--;
+                double span = now - headingTimes.get(back);
+                double turnVel = span >= SMOOTHING_WINDOW / 2
+                        ? Math.abs(cumulativeHeading - cumulativeHeadings.get(back)) / span
+                        : 0.0;
                 vMax = Math.max(vMax, turnVel / POWER);
 
                 velocities.add(turnVel);
@@ -717,6 +736,11 @@ class HeadingTuner extends TuningOpMode<Double> {
         drivetrain.drive(new DrivePowers(0.0, 0.0, 0.0), true);
         return calculatekP(ALPHA);
     }
+
+    // Read by HeadingOnlyTuner after the step has run.
+    double measuredK() { return K; }
+    double measuredTau() { return tau; }
+    double measuredPeakTurnPerPower() { return vMax; }
 
     private double calculatekP(double alpha) {
         kV = 1 / K;
@@ -739,7 +763,23 @@ class HeadingTuner extends TuningOpMode<Double> {
 
         List<Double> y = new ArrayList<>();
         List<Double> x = new ArrayList<>();
-        for (int i = 0; i < N; i++) {
+        // Only the rise counts: stop at the first point where the speed stays above 80% of K. Later
+        // samples are the steady part, and noise there that dips below 80% would flatten the fit.
+        int riseEnd = N;
+        for (int i = 0; i + 4 < N; i++) {
+            boolean sustained = true;
+            for (int j = i; j <= i + 4; j++) {
+                if (velocities.get(j) / POWER < 0.8 * K) {
+                    sustained = false;
+                    break;
+                }
+            }
+            if (sustained) {
+                riseEnd = i;
+                break;
+            }
+        }
+        for (int i = 0; i < riseEnd; i++) {
             double vel = velocities.get(i) / POWER;
             if (vel > 0.8 * K) continue;
             if (vel < 0.1 * K) continue;
@@ -879,7 +919,7 @@ class ForwardBraking extends TuningOpMode<List<Double>> {
                 headingQuadratic * angularVel * angularVel * Math.signum(angularVel);
         double headingError = Angle.normalizeSigned(-localizer.pose().heading());
         double error = headingError - brakeDist;
-        return Utils.clamp(headingKP * error, -0.3, 1.0) / 2;
+        return Utils.clamp(headingKP * error, -1.0, 1.0) / 2;
     }
 
 
@@ -1058,7 +1098,7 @@ class StrafeBraking extends TuningOpMode<List<Double>> {
                 headingQuadratic * angularVel * angularVel * Math.signum(angularVel);
         double headingError = Angle.normalizeSigned(-localizer.pose().heading());
         double error = headingError - brakeDist;
-        return Utils.clamp(headingKP * error, -0.3, 1.0) / 2;
+        return Utils.clamp(headingKP * error, -1.0, 1.0) / 2;
     }
 
     private void drive(Drivetrain drivetrain, Localizer localizer) {

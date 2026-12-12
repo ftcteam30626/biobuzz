@@ -125,6 +125,8 @@ public class Tests extends Procedure {
                 break;
         }
 
+        if (selectedTest.get() == Test.LINE || selectedTest.get() == Test.CURVED)
+            result("Follower log", FollowerLogger.text());
         result("Completed", completed);
     }
 }
@@ -178,9 +180,11 @@ class TestsLine extends TuningOpMode<Boolean> {
         follower.setPose(Pose.zero());
         follower.update();
         follower.follow(path1);
+        FollowerLogger.reset();
 
         while (opModeIsActive()) {
             follower.update();
+            FollowerLogger.sample(follower);
             if (follower.atParametricEnd()) {
                 if (forward) {
                     follower.follow(path2);
@@ -191,6 +195,72 @@ class TestsLine extends TuningOpMode<Boolean> {
             }
         }
         return true;
+    }
+}
+
+/**
+ * Records a few seconds of follower internals so they can be copied from the web page
+ * after the test is stopped. Diagnostic only; it does not change how the robot drives.
+ */
+final class FollowerLogger {
+    private static final double INTERVAL = 0.15;
+    private static final int MAX_LINES = 130;
+    private static final StringBuilder lines = new StringBuilder();
+    private static long startNano;
+    private static double lastSample;
+    private static int count;
+    private static String text = "";
+
+    static void reset() {
+        lines.setLength(0);
+        startNano = System.nanoTime();
+        lastSample = -1;
+        loops = 0;
+        lastRateTime = 0;
+        count = 0;
+        text = "";
+    }
+
+    static String text() {
+        return text;
+    }
+
+    private static int loops;
+    private static double lastRateTime;
+
+    static void sample(Follower follower) {
+        double t = (System.nanoTime() - startNano) / 1e9;
+        loops++;
+        if (count >= MAX_LINES || t - lastSample < INTERVAL) return;
+        double hz = loops / Math.max(1e-6, t - lastRateTime);
+        loops = 0;
+        lastRateTime = t;
+        lastSample = t;
+        count++;
+        try {
+            java.util.Map<String, Object> a = follower.debug().algorithm();
+            java.util.Map<String, Object> f = follower.debug().followState();
+            java.util.Map<String, Object> d = follower.debug().drivetrain();
+            lines.append(String.format(java.util.Locale.US, "t=%.1f loopHz=%.0f mode=%s", t, hz, f == null ? "?" : f.get("mode")));
+            if (d != null) {
+                lines.append(String.format(java.util.Locale.US, " wheels(FL,FR,BL,BR)=(%s,%s,%s,%s)",
+                        d.get("leftFrontWheelPower"), d.get("rightFrontWheelPower"),
+                        d.get("leftBackWheelPower"), d.get("rightBackWheelPower")));
+            }
+            if (a == null) {
+                lines.append(" (no algorithm data)\n");
+            } else {
+                for (String key : new String[]{"pose", "twist", "closestT", "remainingDistance", "tangentialSpeed",
+                        "translationalError", "headingError", "headingPower", "headingFeedforward",
+                        "driveVector", "translationalVector"}) {
+                    lines.append(' ').append(key).append('=').append(a.get(key));
+                }
+                lines.append('\n');
+            }
+        } catch (RuntimeException e) {
+            lines.append("t=").append(t).append(" log error: ").append(e).append('\n');
+        }
+        text = lines.toString();
     }
 }
 
@@ -219,9 +289,11 @@ class TestsCurve extends TuningOpMode<Boolean> {
         follower.setPose(Pose.zero());
         follower.update();
         follower.follow(path1);
+        FollowerLogger.reset();
 
         while (opModeIsActive()) {
             follower.update();
+            FollowerLogger.sample(follower);
             if (follower.atParametricEnd()) {
                 if (forward) {
                     follower.follow(path2);
@@ -296,14 +368,55 @@ class TestsLocalization extends TuningOpMode<Boolean> {
         Thread.sleep(1000);
         waitForStart();
         localizer.setPose(Pose.zero());
+        initHubImu();
 
         while (opModeIsActive()) {
             drivetrain.drive(new DrivePowers(-gamepad1.left_stick_y, -gamepad1.left_stick_x, -gamepad1.right_stick_x), true);
             localizer.update();
             telemetry.addData("Pose", localizer.pose());
+            try {
+                com.qualcomm.hardware.gobilda.GoBildaPinpointDriver pp =
+                        hardwareMap.get(com.qualcomm.hardware.gobilda.GoBildaPinpointDriver.class, "pinpointComputer");
+                telemetry.addData("Pinpoint offsets in use (in)", String.format(java.util.Locale.US, "x=%.3f y=%.3f",
+                        pp.getXOffset(org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit.INCH),
+                        pp.getYOffset(org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit.INCH)));
+            } catch (RuntimeException e) {
+                telemetry.addData("Pinpoint offsets", "unavailable: " + e);
+            }
+            // Diagnostic: Control Hub IMU angles, to compare against the Pinpoint heading while pushing the robot.
+            if (hubImu != null) {
+                try {
+                    com.qualcomm.robotcore.hardware.IMU imu = hubImu;
+                    org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles a = imu.getRobotYawPitchRollAngles();
+                    telemetry.addData("Hub IMU yaw/pitch/roll (deg)", String.format(java.util.Locale.US, "%.1f / %.1f / %.1f",
+                            a.getYaw(org.firstinspires.ftc.robotcore.external.navigation.AngleUnit.DEGREES),
+                            a.getPitch(org.firstinspires.ftc.robotcore.external.navigation.AngleUnit.DEGREES),
+                            a.getRoll(org.firstinspires.ftc.robotcore.external.navigation.AngleUnit.DEGREES)));
+                } catch (RuntimeException e) {
+                    telemetry.addData("Hub IMU", "error: " + e);
+                }
+            } else {
+                telemetry.addData("Hub IMU", "unavailable");
+            }
+            telemetry.addData("Pinpoint heading (deg)", String.format(java.util.Locale.US, "%.1f", Math.toDegrees(localizer.pose().heading())));
             telemetry.update();
         }
         return true;
+    }
+
+    private com.qualcomm.robotcore.hardware.IMU hubImu;
+
+    private void initHubImu() {
+        try {
+            hubImu = hardwareMap.get(com.qualcomm.robotcore.hardware.IMU.class, "imu");
+            hubImu.initialize(new com.qualcomm.robotcore.hardware.IMU.Parameters(
+                    new com.qualcomm.hardware.rev.RevHubOrientationOnRobot(
+                            com.qualcomm.hardware.rev.RevHubOrientationOnRobot.LogoFacingDirection.UP,
+                            com.qualcomm.hardware.rev.RevHubOrientationOnRobot.UsbFacingDirection.FORWARD)));
+            hubImu.resetYaw();
+        } catch (RuntimeException e) {
+            hubImu = null;
+        }
     }
 }
 
