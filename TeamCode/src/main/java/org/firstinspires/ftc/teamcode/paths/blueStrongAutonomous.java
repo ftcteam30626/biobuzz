@@ -14,7 +14,6 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 // Mirror of redStrongAutonomous across the field's vertical centerline (x -> 144 - x, heading -> 180 - heading).
-// NOTE: Pedro is not tuned yet and Constants.create() returns null, so this will not run until it is.
 @Autonomous(name = "Blue Strong Autonomous", group = "Auto")
 public class blueStrongAutonomous extends LinearOpMode {
     @Override
