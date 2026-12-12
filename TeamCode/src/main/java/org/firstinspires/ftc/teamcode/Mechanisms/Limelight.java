@@ -216,14 +216,14 @@ public class Limelight implements Mechanism {
     private double hiveTagOffsetIn(int id) {
         if (alliance == Alliance.BLUE) {
             switch (id) {
-                case 38: return 6.5;
-                case 39: return 2.75;
-                case 40: return -2.75;
-                case 41: return -6.5;
-                case 42: return 6.5;
-                case 43: return 2.75;
-                case 44: return -2.75;
-                case 45: return -6.5;
+                case 38: return -6.5;
+                case 39: return -2.75;
+                case 40: return 2.75;
+                case 41: return 6.5;
+                case 42: return -6.5;
+                case 43: return -2.75;
+                case 44: return 2.75;
+                case 45: return 6.5;
                 default: return Double.NaN;
             }
         }
