@@ -78,6 +78,14 @@ public class FearOfBot implements NextRobot {
      *      then turn the light off
      */
     public Command shoot(Gamepad driver) {
+        return shoot(driver, Double.NaN);
+    }
+
+    /**
+     * Same shot as shoot(driver), but at a fixed shooter RPM instead of the table RPM (used by the
+     * B and Y buttons). Pass NaN to use the table.
+     */
+    public Command shoot(Gamepad driver, double fixedRpm) {
         // This instant command runs once per X press. All it does is decide whether to start a shot.
         return Commands.instant(() -> {
             double distanceCm = limelight.hiveDistanceCm();
@@ -105,7 +113,9 @@ public class FearOfBot implements NextRobot {
 
                     // 1. Set the shooter speed for this distance. It is its own step so the new
                     //    target is set before step 2 checks whether the shooter is at speed.
-                    outtake.prepareShot(distanceCm),
+                    Double.isNaN(fixedRpm)
+                            ? outtake.prepareShot(distanceCm)
+                            : Commands.instant(() -> outtake.setTargetRpm(fixedRpm)),
 
                     // 2. Get ready to fire. Three things happen together, but we only move on
                     //    once the robot is lined up AND the shooter is at speed.
