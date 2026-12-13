@@ -96,7 +96,7 @@ public class Outtake implements Mechanism {
             new ShooterTableEntry(150 ,165, 2010),
             new ShooterTableEntry(165 ,175, 2030),
             new ShooterTableEntry(175 ,190, 2060),
-            new ShooterTableEntry(180 ,200, 2150),
+            new ShooterTableEntry(190 ,200, 2150),
             new ShooterTableEntry(200,   Double.POSITIVE_INFINITY, 2250)
     };
 
