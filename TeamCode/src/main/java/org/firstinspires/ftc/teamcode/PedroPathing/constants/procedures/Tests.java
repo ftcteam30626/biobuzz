@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.pedro.procedures;
+package org.firstinspires.ftc.teamcode.PedroPathing.constants.procedures;
 
 import com.pedropathing.algorithm.Algorithm;
 import com.pedropathing.drivetrain.DrivePowers;
@@ -351,6 +351,8 @@ class TestsInterpolation extends TuningOpMode<Boolean> {
 class TestsLocalization extends TuningOpMode<Boolean> {
     Function<HardwareMap, Drivetrain> drivetrainFunction;
     Function<HardwareMap, Localizer> localizerFunction;
+    private final com.bylazar.telemetry.TelemetryManager panels =
+            com.bylazar.telemetry.PanelsTelemetry.INSTANCE.getTelemetry();
 
     public TestsLocalization(Function<HardwareMap, Drivetrain> drivetrainFunction, Function<HardwareMap, Localizer> localizerFunction) {
         super("Localization Test", "Verifies localization and manual control.", true);
@@ -374,14 +376,19 @@ class TestsLocalization extends TuningOpMode<Boolean> {
             drivetrain.drive(new DrivePowers(-gamepad1.left_stick_y, -gamepad1.left_stick_x, -gamepad1.right_stick_x), true);
             localizer.update();
             telemetry.addData("Pose", localizer.pose());
+            panels.addData("Pose", localizer.pose());
             try {
                 com.qualcomm.hardware.gobilda.GoBildaPinpointDriver pp =
                         hardwareMap.get(com.qualcomm.hardware.gobilda.GoBildaPinpointDriver.class, "pinpointComputer");
                 telemetry.addData("Pinpoint offsets in use (in)", String.format(java.util.Locale.US, "x=%.3f y=%.3f",
                         pp.getXOffset(org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit.INCH),
                         pp.getYOffset(org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit.INCH)));
+                panels.addData("Pinpoint offsets in use (in)", String.format(java.util.Locale.US, "x=%.3f y=%.3f",
+                        pp.getXOffset(org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit.INCH),
+                        pp.getYOffset(org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit.INCH)));
             } catch (RuntimeException e) {
                 telemetry.addData("Pinpoint offsets", "unavailable: " + e);
+                panels.addData("Pinpoint offsets", "unavailable: " + e);
             }
             // Diagnostic: Control Hub IMU angles, to compare against the Pinpoint heading while pushing the robot.
             if (hubImu != null) {
@@ -392,14 +399,21 @@ class TestsLocalization extends TuningOpMode<Boolean> {
                             a.getYaw(org.firstinspires.ftc.robotcore.external.navigation.AngleUnit.DEGREES),
                             a.getPitch(org.firstinspires.ftc.robotcore.external.navigation.AngleUnit.DEGREES),
                             a.getRoll(org.firstinspires.ftc.robotcore.external.navigation.AngleUnit.DEGREES)));
+                    panels.addData("Hub IMU yaw/pitch/roll (deg)", String.format(java.util.Locale.US, "%.1f / %.1f / %.1f",
+                            a.getYaw(org.firstinspires.ftc.robotcore.external.navigation.AngleUnit.DEGREES),
+                            a.getPitch(org.firstinspires.ftc.robotcore.external.navigation.AngleUnit.DEGREES),
+                            a.getRoll(org.firstinspires.ftc.robotcore.external.navigation.AngleUnit.DEGREES)));
                 } catch (RuntimeException e) {
                     telemetry.addData("Hub IMU", "error: " + e);
+                    panels.addData("Hub IMU", "error: " + e);
                 }
             } else {
                 telemetry.addData("Hub IMU", "unavailable");
+                panels.addData("Hub IMU", "unavailable");
             }
             telemetry.addData("Pinpoint heading (deg)", String.format(java.util.Locale.US, "%.1f", Math.toDegrees(localizer.pose().heading())));
-            telemetry.update();
+            panels.addData("Pinpoint heading (deg)", String.format(java.util.Locale.US, "%.1f", Math.toDegrees(localizer.pose().heading())));
+            panels.update(telemetry); // Sends to Panels and the Driver Station.
         }
         return true;
     }
