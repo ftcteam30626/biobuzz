@@ -3,6 +3,9 @@ package org.firstinspires.ftc.teamcode.Mechanisms;
 import com.bylazar.configurables.annotations.Configurable; // Lets us edit the settings below live in Panels.
 import com.bylazar.telemetry.PanelsTelemetry;     // The one Panels manager shared by the whole robot.
 import com.bylazar.telemetry.TelemetryManager;      // The Panels object this mechanism adds its readouts to.
+import com.pedropathing.ivy.Command;
+import com.pedropathing.ivy.commands.Commands;
+import com.pedropathing.ivy.groups.Groups;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
@@ -35,6 +38,7 @@ import dev.nextftc.robot.Mechanism;
 public class Limelight implements Mechanism {
 
     // ---- Settings ----
+    public static long TIP_CHECK_MS = 500;            // checkHiveTipped(): how long to look for a tag before calling the hive tipped.
     public static double TURN_SIGN = 1.0;              // 1.0 if the robot turns away from the tag.
     public static double TARGET_YAW_DEG = 0.0;         // The tag yaw the robot should end up at (0 = square).
     // true = turn until the hive CENTER is straight ahead. false = turn to TARGET_YAW_DEG.
@@ -84,6 +88,7 @@ public class Limelight implements Mechanism {
     // ---- Debug readings (shown on Panels) ----
     private String usedTagIds = "none";             // Hive tags used for the center estimate.
     private int usedTagCount = 0;
+    private String detectedTagIds = "";            // Every AprilTag id seen this loop (any tag, not just hive tags), comma separated.
 
     /**
      * Same as init(hardwareMap, DEFAULT_ALLIANCE). Use this in test/tuning OpModes that
@@ -148,6 +153,37 @@ public class Limelight implements Mechanism {
     }
 
     public double centerBearingDeg() { return centerBearingDeg; }
+    /** True this loop if the Limelight sees at least one hive tag for the current alliance. */
+    public boolean hasHiveTag() { return usedTagCount > 0; }
+    /** Ids of every AprilTag seen this loop, like "31,32". Empty string when none. */
+    public String detectedTagIds() { return detectedTagIds; }
+
+    // ---- Hive tipped check (used by the autos) ----
+    private boolean tagSeenDuringCheck = false;
+    private boolean hiveTipped = false;
+
+    /** True if the last checkHiveTipped() finished without seeing a hive tag. False until a check has finished. */
+    public boolean isHiveTipped() { return hiveTipped; }
+
+    /**
+     * Stops and looks for a hive tag for the whole TIP_CHECK_MS (0.5 s). Seeing a tag at any moment
+     * means the hive is standing (NOT tipped); seeing none the whole time means TIPPED.
+     * Read the answer with isHiveTipped() after the command finishes.
+     */
+    public Command checkHiveTipped() {
+        final long[] startMs = new long[1];
+        return Groups.sequential(
+                Commands.instant(() -> {
+                    tagSeenDuringCheck = false;
+                    hiveTipped = false;
+                    startMs[0] = System.currentTimeMillis();
+                }),
+                Commands.waitUntil(() -> {
+                    if (hasHiveTag()) tagSeenDuringCheck = true;
+                    return System.currentTimeMillis() - startMs[0] >= TIP_CHECK_MS;
+                }),
+                Commands.instant(() -> hiveTipped = !tagSeenDuringCheck));
+    }
     public double hiveDistanceCm() { return hiveDistanceIn * 2.54; }   // NaN if no hive tag.
     // Runs every loop automatically (FearOfBot lists this mechanism).
     @Override
@@ -170,8 +206,17 @@ public class Limelight implements Mechanism {
         hiveDistanceIn = Double.NaN;
         usedTagIds = "none";
         usedTagCount = 0;
+        detectedTagIds = "";
 
         if (result != null && result.isValid()) {
+            if (result.getFiducialResults() != null) {
+                StringBuilder ids = new StringBuilder();
+                for (LLResultTypes.FiducialResult tag : result.getFiducialResults()) {
+                    if (ids.length() > 0) ids.append(',');
+                    ids.append(tag.getFiducialId());
+                }
+                detectedTagIds = ids.toString();
+            }
             tagYawDeg = averageTagYawDeg(result);
             double[] hiveCenter = hiveCenterCameraIn(result);
             if (hiveCenter != null) {

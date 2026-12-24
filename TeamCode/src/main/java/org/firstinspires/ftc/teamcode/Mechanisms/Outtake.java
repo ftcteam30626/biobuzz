@@ -35,6 +35,8 @@ public class Outtake implements Mechanism {
     public static double GATE_SHOOT = 0.45;    // Gate position while shooting.
     public static long GATE_OPEN_MS = 1500;   // How long the gate stays at GATE_SHOOT.
     public static double RPM_TOLERANCE = 10;  // requestShot() opens the gate only when the shooter is within this many RPM of target.
+    public static double CLOSE_SHOOT_RPM = 2030; // B button: fixed-RPM shot with no Limelight (close range).
+    public static double FAR_SHOOT_RPM = 2150;   // Y button: fixed-RPM shot with no Limelight (far range).
     public static long ALIGN_WAIT_MS = 2000; // Safety cap: most a shot waits for aligned + at speed before the shooter gate opens anyway.
 
     // ---- PIDF gains (copied from the Shooter tuning; retune if needed) ----

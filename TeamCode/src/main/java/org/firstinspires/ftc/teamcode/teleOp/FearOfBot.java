@@ -139,6 +139,37 @@ public class FearOfBot implements NextRobot {
     }
 
     /**
+     * The no-Limelight shot (B = close, Y = far). Same steps as shoot(), but the RPM is fixed and
+     * nothing is read from the Limelight, so it works when the camera is down. The driver lines the
+     * robot up by hand. Bind it with onTrue(). Ignored while another shot is running.
+     *
+     * The shot, in order:
+     *   1. set the shooter to the fixed RPM and open the intake gate
+     *   2. wait for the shooter to reach speed (capped by Outtake.ALIGN_WAIT_MS)
+     *   3. open the shooter gate for Outtake.GATE_OPEN_MS
+     *   4. close the intake gate, then the shooter gate, then turn the light off
+     */
+    public Command fixedShoot(double rpm) {
+        return Commands.instant(() -> {
+            if (activeShot.isScheduled()) return; // A shot is already going, so ignore this press.
+            light.stopNoTagBlink().schedule();    // Clear any leftover no-tag blink.
+
+            activeShot = Groups.sequential(
+                    Commands.instant(() -> outtake.setTargetRpm(rpm)),
+                    intake.gateOpen(),
+                    Groups.race(
+                            Commands.waitUntil(outtake::atTargetRpm),
+                            Commands.waitMs(Outtake.ALIGN_WAIT_MS)), // safety timer
+                    outtake.gateOpen(),
+                    Commands.waitMs(Outtake.GATE_OPEN_MS),
+                    intake.gateClose(),
+                    outtake.gateClose(),
+                    light.clear());
+            activeShot.schedule();
+        });
+    }
+
+    /**
      * Sends the readouts that the mechanisms and the OpMode have already added to Panels,
      * and to the Driver Station. Call once per loop, at the end of an OpMode's periodic().
      */

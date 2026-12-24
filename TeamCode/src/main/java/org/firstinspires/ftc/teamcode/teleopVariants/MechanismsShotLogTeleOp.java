@@ -131,6 +131,7 @@ public class MechanismsShotLogTeleOp extends NextOpMode {
         robot.drivetrain.init(hardwareMap);
         robot.outtake.spinUp().schedule(); // Gate to rest, shooter to Outtake.TARGET_RPM.
         robot.intake.turnOn().schedule();
+        robot.intake.gateClose().schedule(); // Intake gate starts closed.
         robot.transfer.turnOn().schedule();
         openLogFile();
     }

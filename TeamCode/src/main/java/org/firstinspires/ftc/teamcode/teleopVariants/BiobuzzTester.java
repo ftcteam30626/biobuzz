@@ -47,6 +47,7 @@ public class BiobuzzTester extends NextOpMode {
         robot.drivetrain.init(hardwareMap);
         robot.outtake.spinUp().schedule();
         robot.intake.turnOn().schedule();
+        robot.intake.gateClose().schedule(); // Intake gate starts closed.
         robot.transfer.turnOn().schedule();
     }
 

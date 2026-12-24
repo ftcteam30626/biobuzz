@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.pedro;
+package org.firstinspires.ftc.teamcode.PedroPathing.constants;
 
 import com.pedropathing.algorithm.Foresight;
 import com.pedropathing.algorithm.ForesightConfig;
@@ -69,7 +69,7 @@ public class Constants {
         c.naturalForwardDeceleration.set(57.5);
         c.naturalStrafeDeceleration.set(580.0);
         // Leave power headroom for heading/translational correction (full drive power left none).
-        c.maxPathSpeed.set(0.7);
+        c.maxPathSpeed.set(0.8);
             }
     );
 }

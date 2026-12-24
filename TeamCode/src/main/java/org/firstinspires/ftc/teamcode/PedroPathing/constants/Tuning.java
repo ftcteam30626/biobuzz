@@ -1,11 +1,13 @@
-package org.firstinspires.ftc.teamcode.pedro;
+package org.firstinspires.ftc.teamcode.PedroPathing.constants;
 
 import com.pedropathing.algorithm.Foresight;
 import com.pedropathing.revhub.drivetrains.Mecanum;import com.pedropathing.revhub.localizers.PinpointLocalizer;import com.pedropathing.tuning.autotune.Procedure;
 import com.pedropathing.tuning.autotune.Tuner;
 
-import org.firstinspires.ftc.teamcode.pedro.procedures.ForesightTuner;
-import org.firstinspires.ftc.teamcode.pedro.procedures.MecanumTuner;import org.firstinspires.ftc.teamcode.pedro.procedures.PinpointTuner;import org.firstinspires.ftc.teamcode.pedro.procedures.Tests;
+import org.firstinspires.ftc.teamcode.PedroPathing.constants.procedures.DecelerationOnlyTuner;
+import org.firstinspires.ftc.teamcode.PedroPathing.constants.procedures.ForesightTuner;
+import org.firstinspires.ftc.teamcode.PedroPathing.constants.procedures.HeadingOnlyTuner;
+import org.firstinspires.ftc.teamcode.PedroPathing.constants.procedures.MecanumTuner;import org.firstinspires.ftc.teamcode.PedroPathing.constants.procedures.PinpointTuner;import org.firstinspires.ftc.teamcode.PedroPathing.constants.procedures.Tests;
 
 public class Tuning {
     // Tuners go here
@@ -19,11 +21,11 @@ public class Tuning {
     }
     @Tuner
     public static Procedure headingOnlyTuner() {
-        return new org.firstinspires.ftc.teamcode.pedro.procedures.HeadingOnlyTuner((hardwareMap) -> new PinpointLocalizer(hardwareMap, Constants.localizerConfig), (hardwareMap) -> new Mecanum(hardwareMap, Constants.drivetrainConfig));
+        return new HeadingOnlyTuner((hardwareMap) -> new PinpointLocalizer(hardwareMap, Constants.localizerConfig), (hardwareMap) -> new Mecanum(hardwareMap, Constants.drivetrainConfig));
     }
     @Tuner
     public static Procedure decelerationOnlyTuner() {
-        return new org.firstinspires.ftc.teamcode.pedro.procedures.DecelerationOnlyTuner((hardwareMap) -> new PinpointLocalizer(hardwareMap, Constants.localizerConfig), (hardwareMap) -> new Mecanum(hardwareMap, Constants.drivetrainConfig));
+        return new DecelerationOnlyTuner((hardwareMap) -> new PinpointLocalizer(hardwareMap, Constants.localizerConfig), (hardwareMap) -> new Mecanum(hardwareMap, Constants.drivetrainConfig));
     }
     @Tuner
     public static Procedure tests() {

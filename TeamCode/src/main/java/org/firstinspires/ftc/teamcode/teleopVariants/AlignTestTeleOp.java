@@ -72,6 +72,7 @@ public class AlignTestTeleOp extends NextOpMode {
         robot.drivetrain.init(hardwareMap);
         robot.outtake.spinUp().schedule();  // Gate to rest, shooter to Outtake.TARGET_RPM.
         robot.intake.turnOn().schedule();   // Intake runs from the start, same as MechanismsTeleOp.
+        robot.intake.gateClose().schedule(); // Intake gate starts closed.
         robot.transfer.turnOn().schedule();
     }
 
