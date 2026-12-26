@@ -1,9 +1,9 @@
-package org.firstinspires.ftc.teamcode.PedroPathing.Paths;
+package org.firstinspires.ftc.teamcode.Autonomous.Paths;
 
 import static com.pedropathing.api.Paths.curve;
 import static com.pedropathing.api.Paths.line;
 import static com.pedropathing.api.Paths.path;
-import static org.firstinspires.ftc.teamcode.PedroPathing.Points.redPoints.*;
+import static org.firstinspires.ftc.teamcode.Autonomous.Points.redPoints.*;
 
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
@@ -13,7 +13,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.Mechanisms.Limelight;
 import org.firstinspires.ftc.teamcode.PedroPathing.Constants.Constants;
-import org.firstinspires.ftc.teamcode.PedroPathing.Points.PathState;
+import org.firstinspires.ftc.teamcode.Autonomous.Points.PathState;
 import org.firstinspires.ftc.teamcode.TeleOp.FearOfBot;
 
 import dev.nextftc.robot.opmode.NextAutonomous;

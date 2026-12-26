@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.PedroPathing.Points;
+package org.firstinspires.ftc.teamcode.Autonomous.Points;
 
 // Every step of the red auto, in order. The current one shows as "Path state" in telemetry.
 public enum PathState {

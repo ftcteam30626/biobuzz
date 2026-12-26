@@ -1,7 +1,7 @@
-package org.firstinspires.ftc.teamcode.PedroPathing.Paths;
+package org.firstinspires.ftc.teamcode.Autonomous.Paths;
 
 import static com.pedropathing.api.Paths.line;
-import static org.firstinspires.ftc.teamcode.PedroPathing.Points.redPoints.redGardenHiveStartPosition;
+import static org.firstinspires.ftc.teamcode.Autonomous.Points.redPoints.redGardenHiveStartPosition;
 
 import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.commands.Commands;
