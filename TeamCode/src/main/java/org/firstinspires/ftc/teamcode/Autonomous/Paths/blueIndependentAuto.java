@@ -1,8 +1,8 @@
-package org.firstinspires.ftc.teamcode.PedroPathing.Paths;
+package org.firstinspires.ftc.teamcode.Autonomous.Paths;
 
 import static com.pedropathing.api.Paths.curve;
 import static com.pedropathing.api.Paths.line;
-import static org.firstinspires.ftc.teamcode.PedroPathing.Points.bluePoints.*;
+import static org.firstinspires.ftc.teamcode.Autonomous.Points.bluePoints.*;
 
 import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Command;

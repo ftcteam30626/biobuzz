@@ -68,8 +68,10 @@ public class Constants {
         c.maxAchievableStrafeVelocity.set(61.0);
         c.naturalForwardDeceleration.set(57.5);
         c.naturalStrafeDeceleration.set(580.0);
-        // Leave power headroom for heading/translational correction (full drive power left none).
-        c.maxPathSpeed.set(0.8);
+        // Fraction of max velocity, not motor power. Cruise power = coast gain * maxPathSpeed * max velocity,
+        // so 0.9 gives about 0.8 power (0.014132 * 0.9 * 63). 0.8 here was only about 0.71 power.
+        // The rest is headroom for heading/translational correction (full drive power left none).
+        c.maxPathSpeed.set(0.9);
             }
     );
 }
