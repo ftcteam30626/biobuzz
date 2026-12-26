@@ -12,8 +12,8 @@ import com.pedropathing.math.Pose;
 import com.pedropathing.paths.interpolator.Interpolator;
 
 import org.firstinspires.ftc.teamcode.Mechanisms.Limelight;
-import org.firstinspires.ftc.teamcode.PedroPathing.constants.Constants;
-import org.firstinspires.ftc.teamcode.teleOp.FearOfBot;
+import org.firstinspires.ftc.teamcode.PedroPathing.Constants.Constants;
+import org.firstinspires.ftc.teamcode.TeleOp.FearOfBot;
 
 import dev.nextftc.robot.opmode.NextAutonomous;
 import dev.nextftc.robot.opmode.NextOpMode;

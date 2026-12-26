@@ -12,8 +12,9 @@ import com.pedropathing.paths.interpolator.Interpolator;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.Mechanisms.Limelight;
-import org.firstinspires.ftc.teamcode.PedroPathing.constants.Constants;
-import org.firstinspires.ftc.teamcode.teleOp.FearOfBot;
+import org.firstinspires.ftc.teamcode.PedroPathing.Constants.Constants;
+import org.firstinspires.ftc.teamcode.PedroPathing.Points.PathState;
+import org.firstinspires.ftc.teamcode.TeleOp.FearOfBot;
 
 import dev.nextftc.robot.opmode.NextAutonomous;
 import dev.nextftc.robot.opmode.NextOpMode;
@@ -57,26 +58,8 @@ public class redIndependentAuto extends NextOpMode {
     private static final Limelight.Alliance ALLIANCE =
             Limelight.Alliance.RED;
 
-    private static final double GARDEN_CURVE_HEADING =
-            Math.toRadians(180);
-
-    private static final double GARDEN_RECHECK_START_HEADING =
-            Math.toRadians(180);
-
-    private static final double GARDEN_RECHECK_END_HEADING =
-            Math.toRadians(60);
-
-    // Complete the 180 -> 60 rotation before the end of the path.
+    // Complete the recheck rotation before the end of the path.
     private static final double GARDEN_RECHECK_HEADING_END_T = 0.85;
-
-    private static final double FLOWER_RECOLLECT_START_HEADING =
-            Math.toRadians(180);
-
-    private static final double FLOWER_RECHECK_END_HEADING =
-            Math.toRadians(300);
-
-    private static final double FLOWER_PARK_END_HEADING =
-            Math.toRadians(270);
 
     private static final long GARDEN_WAIT_MS = 1500;
     private static final long FENCE_WAIT_MS = 1500;
@@ -93,7 +76,7 @@ public class redIndependentAuto extends NextOpMode {
 
     private final ElapsedTime pathTimer = new ElapsedTime();
 
-    private int pathState = 0;
+    private PathState pathState = PathState.START;
     private boolean tagSeen = false;
     private boolean aligning = false;   // True during the wait after a shot: turn toward the hive with the Limelight.
 
@@ -157,20 +140,6 @@ public class redIndependentAuto extends NextOpMode {
 
     private void buildPaths() {
 
-        // Same shoot location with different intended headings.
-        Pose flowerHiveShootFacing90 = new Pose(
-                redFlowerHiveShootPosition.x(),
-                redFlowerHiveShootPosition.y(),
-                Math.toRadians(90)
-        );
-
-        Pose flowerHiveShootFacing180 = new Pose(
-                redFlowerHiveShootPosition.x(),
-                redFlowerHiveShootPosition.y(),
-                Math.toRadians(180)
-        );
-
-
         // Initial garden hive route.
         toShootSpot = lineTo(
                 redGardenHiveStartPosition,
@@ -181,7 +150,7 @@ public class redIndependentAuto extends NextOpMode {
                 redGardenHiveShootPosition,
                 redGardenCurveControlPoint,
                 redGardenPosition
-        ).constant(GARDEN_CURVE_HEADING);
+        ).constant(redGardenPosition.heading());
 
 
         // 1. Garden -> Hive 1 recheck.
@@ -190,8 +159,8 @@ public class redIndependentAuto extends NextOpMode {
                 redGardenPosition,
                 redHiveByGardenRecheckPosition
         ).heading(linearHeading(
-                GARDEN_RECHECK_START_HEADING,
-                GARDEN_RECHECK_END_HEADING,
+                redGardenPosition.heading(),
+                redHiveByGardenRecheckPosition.heading(),
                 GARDEN_RECHECK_HEADING_END_T
         ));
 
@@ -209,7 +178,7 @@ public class redIndependentAuto extends NextOpMode {
 
         // Hive flower collection.
         toHiveFlower = lineTo(
-                flowerHiveShootFacing90,
+                redFlowerHiveShootFacing90Position,
                 redHiveFlowerPosition
         );
 
@@ -228,10 +197,10 @@ public class redIndependentAuto extends NextOpMode {
         // Fence pollen route.
         // Hold 180 degrees throughout this path.
         toFencePollen = curve(
-                flowerHiveShootFacing180,
+                redFlowerHiveShootFacing180Position,
                 redFencePollenControlPoint,
                 redAllianceFencePollenPosition
-        ).constant(FLOWER_RECOLLECT_START_HEADING);
+        ).constant(redAllianceFencePollenPosition.heading());
 
 
         /*
@@ -256,13 +225,10 @@ public class redIndependentAuto extends NextOpMode {
          * 300 -> 270 degrees.
          */
 
-        parkNorth = line(
+        parkNorth = lineTo(
                 redHiveByFlowerRecheckPosition,
                 redParkNorthPosition
-        ).heading(linearHeading(
-                FLOWER_RECHECK_END_HEADING,
-                FLOWER_PARK_END_HEADING
-        ));
+        );
 
 
         // Contingency: garden recheck -> garden flower -> back to the garden recheck.
@@ -293,14 +259,10 @@ public class redIndependentAuto extends NextOpMode {
 
         robot.drivetrain.init(hardwareMap);
 
-        follower.setPose(new Pose(
-                redGardenHiveStartPosition.x(),
-                redGardenHiveStartPosition.y(),
-                Math.toRadians(90)
-        ));
+        follower.setPose(redGardenHiveStartPosition);
 
         buildPaths();
-        setPathState(0);
+        setPathState(PathState.START);
     }
 
 
@@ -311,54 +273,54 @@ public class redIndependentAuto extends NextOpMode {
 
             // ---- GARDEN HIVE ----
 
-            case 0:
+            case START:
                 drive(toShootSpot);
-                setPathState(1);
+                setPathState(PathState.DRIVE_TO_GARDEN_SHOOT);
                 break;
 
-            case 1:
+            case DRIVE_TO_GARDEN_SHOOT:
                 if (pathDone()) {
                     shoot();
-                    setPathState(2);
+                    setPathState(PathState.GARDEN_SHOOTING);
                 }
                 break;
 
-            case 2:
+            case GARDEN_SHOOTING:
                 if (waited(AFTER_SHOT_WAIT_MS)) {
                     drive(gardenCurve);
-                    setPathState(3);
+                    setPathState(PathState.DRIVE_TO_GARDEN);
                 }
                 break;
 
-            case 3:
+            case DRIVE_TO_GARDEN:
                 if (pathDone()) {
-                    setPathState(4);
+                    setPathState(PathState.GARDEN_COLLECT);
                 }
                 break;
 
-            case 4:
+            case GARDEN_COLLECT:
                 if (waited(GARDEN_WAIT_MS)) {
                     drive(toRecheck);
-                    setPathState(5);
+                    setPathState(PathState.DRIVE_TO_GARDEN_RECHECK);
                 }
                 break;
 
-            case 5:
+            case DRIVE_TO_GARDEN_RECHECK:
                 if (pathDone()) {
                     startHiveCheck();
-                    setPathState(6);
+                    setPathState(PathState.GARDEN_HIVE_CHECK);
                 }
                 break;
 
-            case 6:
+            case GARDEN_HIVE_CHECK:
                 switch (hiveCheck()) {
 
                     case TIPPED:
-                        setPathState(13);
+                        setPathState(PathState.START_FLOWER_HIVE);
                         break;
 
                     case STANDING:
-                        setPathState(7);
+                        setPathState(PathState.RETRY_SHOOT);
                         break;
 
                     default:
@@ -369,164 +331,164 @@ public class redIndependentAuto extends NextOpMode {
 
             // ---- HIVE 1 RETRY ----
 
-            case 7:
+            case RETRY_SHOOT:
                 shoot();
-                setPathState(8);
+                setPathState(PathState.RETRY_SHOOTING);
                 break;
 
-            case 8: // Go collect from the garden flower.
+            case RETRY_SHOOTING: // Go collect from the garden flower.
                 if (waited(AFTER_SHOT_WAIT_MS)) {
                     drive(toGardenFlower);
-                    setPathState(9);
+                    setPathState(PathState.DRIVE_TO_GARDEN_FLOWER);
                 }
                 break;
 
-            case 9:
+            case DRIVE_TO_GARDEN_FLOWER:
                 if (pathDone()) {
-                    setPathState(10);
+                    setPathState(PathState.GARDEN_FLOWER_COLLECT);
                 }
                 break;
 
-            case 10: // Wait at the garden flower, then go to the new shooting position (no recheck).
+            case GARDEN_FLOWER_COLLECT: // Wait at the garden flower, then go to the new shooting position (no recheck).
                 if (waited(GARDEN_WAIT_MS)) {
                     drive(gardenFlowerToNewShoot);
-                    setPathState(11);
+                    setPathState(PathState.DRIVE_TO_NEW_SHOOT);
                 }
                 break;
 
-            case 11: // At the new shooting position: shoot once, then park south.
+            case DRIVE_TO_NEW_SHOOT: // At the new shooting position: shoot once, then park south.
                 if (pathDone()) {
                     shoot();
-                    setPathState(12);
+                    setPathState(PathState.NEW_SHOOT_SHOOTING);
                 }
                 break;
 
-            case 12:
+            case NEW_SHOOT_SHOOTING:
                 if (waited(AFTER_SHOT_WAIT_MS)) {
                     drive(parkSouth);
-                    setPathState(100);
+                    setPathState(PathState.DONE);
                 }
                 break;
 
 
             // ---- FLOWER HIVE ----
 
-            case 13:
+            case START_FLOWER_HIVE:
                 drive(toFlowerHiveShoot);
-                setPathState(14);
+                setPathState(PathState.DRIVE_TO_FLOWER_HIVE);
                 break;
 
-            case 14:
+            case DRIVE_TO_FLOWER_HIVE:
                 if (pathDone()) {
-                    setPathState(15);
+                    setPathState(PathState.FLOWER_HIVE_PAUSE);
                 }
                 break;
 
-            case 15:
+            case FLOWER_HIVE_PAUSE:
                 if (waited(AFTER_SHOT_WAIT_MS)) {
-                    turnTo(90);
-                    setPathState(16);
+                    turnTo(redFlowerHiveShootFacing90Position);
+                    setPathState(PathState.TURN_TO_HIVE_FLOWER);
                 }
                 break;
 
-            case 16:
-                if (turnDone(90)) {
+            case TURN_TO_HIVE_FLOWER:
+                if (turnDone(redFlowerHiveShootFacing90Position)) {
                     drive(toHiveFlower);
-                    setPathState(17);
+                    setPathState(PathState.DRIVE_TO_HIVE_FLOWER);
                 }
                 break;
 
-            case 17:
+            case DRIVE_TO_HIVE_FLOWER:
                 if (pathDone()) {
-                    setPathState(18);
+                    setPathState(PathState.HIVE_FLOWER_COLLECT);
                 }
                 break;
 
-            case 18:
+            case HIVE_FLOWER_COLLECT:
                 if (waited(FLOWER_WAIT_MS)) {
                     drive(toHiveFlowerRetreat);
-                    setPathState(19);
+                    setPathState(PathState.RETREAT_FROM_HIVE_FLOWER);
                 }
                 break;
 
-            case 19:
+            case RETREAT_FROM_HIVE_FLOWER:
                 if (pathDone()) {
                     drive(backToFlowerHiveShoot);
-                    setPathState(20);
+                    setPathState(PathState.DRIVE_BACK_TO_FLOWER_HIVE);
                 }
                 break;
 
-            case 20:
+            case DRIVE_BACK_TO_FLOWER_HIVE:
                 if (pathDone()) {
-                    turnTo(270);
-                    setPathState(21);
+                    turnTo(redFlowerHiveShootFacing270Position);
+                    setPathState(PathState.TURN_TO_FLOWER_HIVE);
                 }
                 break;
 
-            case 21:
-                if (turnDone(270)) {
+            case TURN_TO_FLOWER_HIVE:
+                if (turnDone(redFlowerHiveShootFacing270Position)) {
                     shoot();
-                    setPathState(22);
+                    setPathState(PathState.FLOWER_HIVE_SHOOTING);
                 }
                 break;
 
-            case 22:
+            case FLOWER_HIVE_SHOOTING:
                 if (waited(AFTER_SHOT_WAIT_MS)) {
-                    turnTo(180);
-                    setPathState(23);
+                    turnTo(redFlowerHiveShootFacing180Position);
+                    setPathState(PathState.TURN_TO_FENCE_POLLEN);
                 }
                 break;
 
-            case 23:
-                if (turnDone(180)) {
+            case TURN_TO_FENCE_POLLEN:
+                if (turnDone(redFlowerHiveShootFacing180Position)) {
                     drive(toFencePollen);
-                    setPathState(24);
+                    setPathState(PathState.DRIVE_TO_FENCE_POLLEN);
                 }
                 break;
 
 
             // ---- FENCE POLLEN, THEN STRAIGHT TO THE FLOWER HIVE RECHECK ----
 
-            case 24: // Arrived at the fence pollen: start the pause.
+            case DRIVE_TO_FENCE_POLLEN: // Arrived at the fence pollen: start the pause.
                 if (pathDone()) {
-                    setPathState(25);
+                    setPathState(PathState.FENCE_POLLEN_COLLECT);
                 }
                 break;
 
-            case 25: // Paused 1.5 s: go to the recheck position.
+            case FENCE_POLLEN_COLLECT: // Paused 1.5 s: go to the recheck position.
                 if (waited(FENCE_WAIT_MS)) {
                     drive(pollenToRecheck);
-                    setPathState(26);
+                    setPathState(PathState.DRIVE_TO_FLOWER_RECHECK);
                 }
                 break;
 
-            case 26: // Arrived at the recheck position: start waiting.
+            case DRIVE_TO_FLOWER_RECHECK: // Arrived at the recheck position: start waiting.
                 if (pathDone()) {
-                    setPathState(27);
+                    setPathState(PathState.FLOWER_RECHECK_PAUSE);
                 }
                 break;
 
-            case 27:
+            case FLOWER_RECHECK_PAUSE:
                 if (waited(RECHECK_WAIT_MS)) {
                     startHiveCheck();
-                    setPathState(28);
+                    setPathState(PathState.FLOWER_HIVE_CHECK);
                 }
                 break;
 
 
             // ---- FINAL HIVE CHECK ----
 
-            case 28:
+            case FLOWER_HIVE_CHECK:
                 switch (hiveCheck()) {
 
                     case TIPPED:
                         drive(parkNorth);
-                        setPathState(100);
+                        setPathState(PathState.DONE);
                         break;
 
                     case STANDING:
                         shoot();
-                        setPathState(29);
+                        setPathState(PathState.FLOWER_RECHECK_SHOOTING);
                         break;
 
                     default:
@@ -536,17 +498,17 @@ public class redIndependentAuto extends NextOpMode {
 
 
             // Not tipped: shoot, then park.
-            case 29:
+            case FLOWER_RECHECK_SHOOTING:
                 if (waited(AFTER_SHOT_WAIT_MS)) {
                     drive(parkNorth);
-                    setPathState(100);
+                    setPathState(PathState.DONE);
                 }
                 break;
 
 
             // ---- END ----
 
-            case 100:
+            case DONE:
                 break;
         }
     }
@@ -554,7 +516,7 @@ public class redIndependentAuto extends NextOpMode {
 
     // ---- HELPERS ----
 
-    private void setPathState(int state) {
+    private void setPathState(PathState state) {
         pathState = state;
         pathTimer.reset();
     }
@@ -602,8 +564,8 @@ public class redIndependentAuto extends NextOpMode {
     }
 
 
-    // Turn in place to a heading in degrees.
-    private void turnTo(double headingDeg) {
+    // Turn in place to a point's heading. The robot stays where it is.
+    private void turnTo(Pose target) {
 
         aligning = false;
 
@@ -612,15 +574,15 @@ public class redIndependentAuto extends NextOpMode {
         follower.hold(new Pose(
                 here.x(),
                 here.y(),
-                Math.toRadians(headingDeg)
+                target.heading()
         ));
     }
 
 
-    private boolean turnDone(double headingDeg) {
+    private boolean turnDone(Pose target) {
 
         double error =
-                Math.toRadians(headingDeg) - follower.pose().heading();
+                target.heading() - follower.pose().heading();
 
         error = Math.atan2(
                 Math.sin(error),
@@ -679,7 +641,7 @@ public class redIndependentAuto extends NextOpMode {
 
         String tags = robot.limelight.detectedTagIds();
 
-        telemetry.addData("Path state", pathState);
+        telemetry.addData("Path state", pathState.name());
         telemetry.addData("Follower mode", follower.mode());
 
         telemetry.addData(
@@ -698,7 +660,7 @@ public class redIndependentAuto extends NextOpMode {
         );
 
 
-        robot.panels.addData("Path state", pathState);
+        robot.panels.addData("Path state", pathState.name());
         robot.panels.addData("Follower mode", String.valueOf(follower.mode()));
 
         robot.panels.addData(
@@ -726,7 +688,7 @@ public class redIndependentAuto extends NextOpMode {
         telemetry.addData("AUTO ERROR", error.toString());
         robot.panels.addData("AUTO ERROR", error.toString());
 
-        pathState = 100;
+        pathState = PathState.DONE;
 
         try {
 

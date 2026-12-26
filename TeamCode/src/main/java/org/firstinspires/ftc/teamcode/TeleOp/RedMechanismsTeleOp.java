@@ -1,0 +1,17 @@
+package org.firstinspires.ftc.teamcode.TeleOp;
+
+import org.firstinspires.ftc.teamcode.Mechanisms.Limelight;
+
+import dev.nextftc.robot.opmode.NextTeleop;          // Puts this OpMode in the Driver Station's TeleOp list.
+
+/*
+ * MECHANISMS TELEOP - RED. Controls and behavior are in MechanismsTeleOp; this only picks the alliance.
+ * NextFTC OpModes use @NextTeleop instead of @TeleOp. The robot (FearOfBot) is passed in automatically.
+ */
+@NextTeleop(name = "Red Mechanisms TeleOp", group = "NextFTC")
+public class RedMechanismsTeleOp extends MechanismsTeleOp {
+
+    public RedMechanismsTeleOp(FearOfBot robot) {
+        super(robot, Limelight.Alliance.RED);
+    }
+}
