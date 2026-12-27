@@ -103,39 +103,56 @@ public class FearOfBot implements NextRobot {
                     // 0. Log that a shot started (MatchLogger). Only records; changes nothing on the robot.
                     Commands.instant(() -> logger.onShotStart(distanceCm)),
 
-                    // 1. Set the shooter speed for this distance. It is its own step so the new
-                    //    target is set before step 2 checks whether the shooter is at speed.
-                    outtake.prepareShot(distanceCm),
-
-                    // 2. Get ready to fire. Three things happen together, but we only move on
-                    //    once the robot is lined up AND the shooter is at speed.
-                    //    The race adds a safety timer: if it takes longer than ALIGN_WAIT_MS
-                    //    (for example the tag went out of view), we move on anyway.
-                    Groups.race(
-                            Groups.deadline(
-                                    // Main part (step 2 ends when all of these are finished):
-                                    Groups.parallel(
-                                            Commands.waitUntil(outtake::atTargetRpm), // shooter up to speed
-                                            Commands.waitUntil(limelight::isAligned), // robot lined up with the hive
-                                            intake.gateOpen()),                       // open the intake gate
-                                    // Runs alongside, and stops when the main part is done:
-                                    drivetrain.alignDrive(driver, limelight)),        // turns the robot toward the hive
-                            Commands.waitMs(Outtake.ALIGN_WAIT_MS)),                  // safety timer
-
-                    // 3. Fire: open the shooter gate and hold it open for a moment.
-                    //    (The logger notes whether the shot was aligned and at speed, or went on after the safety timer.)
-                    Commands.instant(() -> logger.onGateOpen(limelight.isAligned(), outtake.atTargetRpm())),
-                    outtake.gateOpen(),
-                    Commands.waitMs(Outtake.GATE_OPEN_MS),
-
-                    // 4. Clean up: close the intake gate first, then the shooter gate,
-                    //    then turn the light off (the shot is over).
-                    intake.gateClose(),
-                    outtake.gateClose(),
-                    Commands.instant(logger::onGateClose), // Writes this shot's row to the log.
-                    light.clear());
+                    // 1-4. Spin up to this distance's speed, line up with the sticks still driving, fire.
+                    launchSequence(
+                            outtake.prepareShot(distanceCm),
+                            drivetrain.alignDrive(driver, limelight)));
             activeShot.schedule(); // Start it. From here the scheduler runs it by itself.
         });
+    }
+
+    /**
+     * The shot itself, shared by the X button (shoot()) and the autos. Done when the shooter gate
+     * has closed again.
+     *
+     * @param setSpeed sets the shooter's target RPM
+     * @param aim      turns the robot toward the hive; runs until the robot is ready to fire. It
+     *                 differs by caller: TeleOp keeps the driver's sticks, an auto turns in place.
+     */
+    public Command launchSequence(Command setSpeed, Command aim) {
+        return Groups.sequential(
+
+                // 1. Set the shooter speed. It is its own step so the new target is set before
+                //    step 2 checks whether the shooter is at speed.
+                setSpeed,
+
+                // 2. Get ready to fire. Three things happen together, but we only move on
+                //    once the robot is lined up AND the shooter is at speed.
+                //    The race adds a safety timer: if it takes longer than ALIGN_WAIT_MS
+                //    (for example the tag went out of view), we move on anyway.
+                Groups.race(
+                        Groups.deadline(
+                                // Main part (step 2 ends when all of these are finished):
+                                Groups.parallel(
+                                        Commands.waitUntil(outtake::atTargetRpm), // shooter up to speed
+                                        Commands.waitUntil(limelight::isAligned), // robot lined up with the hive
+                                        intake.gateOpen()),                       // open the intake gate
+                                // Runs alongside, and stops when the main part is done:
+                                aim),                                             // turns the robot toward the hive
+                        Commands.waitMs(Outtake.ALIGN_WAIT_MS)),                  // safety timer
+
+                // 3. Fire: open the shooter gate and hold it open for a moment.
+                //    (The logger notes whether the shot was aligned and at speed, or went on after the safety timer.)
+                Commands.instant(() -> logger.onGateOpen(limelight.isAligned(), outtake.atTargetRpm())),
+                outtake.gateOpen(),
+                Commands.waitMs(Outtake.GATE_OPEN_MS),
+
+                // 4. Clean up: close the intake gate first, then the shooter gate,
+                //    then turn the light off (the shot is over).
+                intake.gateClose(),
+                outtake.gateClose(),
+                Commands.instant(logger::onGateClose), // Writes this shot's row to the log.
+                light.clear());
     }
 
     /**

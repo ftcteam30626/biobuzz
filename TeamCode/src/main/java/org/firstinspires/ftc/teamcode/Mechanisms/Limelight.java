@@ -166,8 +166,8 @@ public class Limelight implements Mechanism {
     public boolean isHiveTipped() { return hiveTipped; }
 
     /**
-     * Stops and looks for a hive tag for the whole TIP_CHECK_MS (0.5 s). Seeing a tag at any moment
-     * means the hive is standing (NOT tipped); seeing none the whole time means TIPPED.
+     * Looks for a hive tag for up to TIP_CHECK_MS (0.5 s). Seeing a tag at any moment means the hive
+     * is standing (NOT tipped), and the check ends right away; seeing none the whole time means TIPPED.
      * Read the answer with isHiveTipped() after the command finishes.
      */
     public Command checkHiveTipped() {
@@ -180,7 +180,7 @@ public class Limelight implements Mechanism {
                 }),
                 Commands.waitUntil(() -> {
                     if (hasHiveTag()) tagSeenDuringCheck = true;
-                    return System.currentTimeMillis() - startMs[0] >= TIP_CHECK_MS;
+                    return tagSeenDuringCheck || System.currentTimeMillis() - startMs[0] >= TIP_CHECK_MS;
                 }),
                 Commands.instant(() -> hiveTipped = !tagSeenDuringCheck));
     }
