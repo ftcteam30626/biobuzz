@@ -34,6 +34,9 @@ public class Intake implements Mechanism {
     public static double INTAKE_GATE_CLOSED = 0.48; // Intake gate position when closed.
     public static double INTAKE_GATE_OPEN = 0.9;    // Intake gate position when open.
 
+    public static double POLLEN_AMPS = 3.75;  // Above this motor current the intake is holding POLLEN (same level the light uses).
+    public static long POLLEN_HELD_MS = 500;   // waitForPollen(): how long the current must stay that high.
+
     // ---- Hardware ----
     private final NextMotor intakeMotor = new NextMotor("IntakeMotor");
     // -1 turns off NextFTC's "skip if same position" caching, so the gate is always re-sent its position.
@@ -64,6 +67,23 @@ public class Intake implements Mechanism {
      */
     public double currentAmps() {
         return currentAmps;
+    }
+
+    /**
+     * Finishes once the motor current has stayed above POLLEN_AMPS for POLLEN_HELD_MS, meaning the
+     * intake is holding POLLEN. It can't count how many. It does not start the intake, and it never
+     * finishes if nothing is picked up, so give it a time limit.
+     */
+    public Command waitForPollen() {
+        final long[] highSinceMs = new long[1]; // 0 = the current is not high right now.
+        return Commands.waitUntil(() -> {
+            if (Math.abs(currentAmps) <= POLLEN_AMPS) {
+                highSinceMs[0] = 0;
+                return false;
+            }
+            if (highSinceMs[0] == 0) highSinceMs[0] = System.currentTimeMillis();
+            return System.currentTimeMillis() - highSinceMs[0] >= POLLEN_HELD_MS;
+        }).setStart(() -> highSinceMs[0] = 0);
     }
 
     private void setFlushing(boolean flushing) {
